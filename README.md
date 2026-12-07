@@ -15,6 +15,12 @@ An MCP server, a colourful web dashboard and a terminal summary of what your AI 
 
 *All screenshots here show made-up sample data (`--demo`), not real usage.*
 
+## Try it on Glama
+
+aiusagemcp is listed on [Glama](https://glama.ai/mcp/servers/racstan/aiusagemcp), where you can read its tools and try the server in the [MCP Inspector](https://glama.ai/mcp/inspector) before installing it.
+
+[![racstan/aiusagemcp MCP server](https://glama.ai/mcp/servers/racstan/aiusagemcp/badges/card.svg)](https://glama.ai/mcp/servers/racstan/aiusagemcp)
+
 ## Quick start
 
 ### As an MCP server
