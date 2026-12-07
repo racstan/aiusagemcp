@@ -228,9 +228,9 @@ describe("the hook command", () => {
     const bin = join(tmp(), "bin");
     const npxBin = join(tmp(), "_npx", "abc", "node_modules", ".bin");
     for (const d of [bin, npxBin]) { mkdirSync(d, { recursive: true }); writeFileSync(join(d, "aiusagewebmcp"), ""); }
-    expect(hasGlobalCommand({ PATH: bin }, "linux")).toBe(true);
-    expect(hasGlobalCommand({ PATH: npxBin }, "linux")).toBe(false);
-    expect(hasGlobalCommand({ PATH: "" }, "linux")).toBe(false);
+    expect(hasGlobalCommand({ PATH: bin }, process.platform)).toBe(true);
+    expect(hasGlobalCommand({ PATH: npxBin }, process.platform)).toBe(false);
+    expect(hasGlobalCommand({ PATH: "" }, process.platform)).toBe(false);
     expect(hookCommand("codex", true)).toBe("aiusagewebmcp hook --agent codex");
     expect(hookCommand("codex", false)).toBe("npx -y aiusagewebmcp hook --agent codex");
   });
