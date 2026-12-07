@@ -8,6 +8,9 @@ mkdirSync("dist/ui", { recursive: true });
 for (const f of ["index.html", "styles.css", "favicon.svg"]) copyFileSync(`src/ui/${f}`, `dist/ui/${f}`);
 // the bundle contains React (MIT): ship its notices next to it
 copyFileSync("THIRD_PARTY_NOTICES.md", "dist/ui/THIRD_PARTY_NOTICES.md");
+// The icon system notifications show (dist/limits is made by tsc, which runs first).
+mkdirSync("dist/limits", { recursive: true });
+copyFileSync("src/limits/notification-icon.png", "dist/limits/notification-icon.png");
 
 const options = {
   entryPoints: ["src/ui/main.tsx"],

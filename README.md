@@ -69,6 +69,12 @@ Usage is checked when the MCP server or the dashboard starts and every 5 minutes
 
 Set `AIUSAGEMCP_CONFIG_DIR` to keep it somewhere else. `aiusagemcp test-notification` shows a test notification.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/racstan/aiusagemcp/main/docs/media/notification.png" alt="A Windows notification from aiusagemcp: Daily cost limit reached. You have used $59.30 today, over your limit of $50.00." width="476">
+</p>
+
+![The Warnings panel: a daily $50 limit over at 119% in red, a monthly $1,000 limit at 66% and a weekly 500M-token limit at 21%](https://raw.githubusercontent.com/racstan/aiusagemcp/main/docs/media/warnings.png)
+
 ### With Python
 
 ```sh

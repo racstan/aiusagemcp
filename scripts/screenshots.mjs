@@ -5,9 +5,10 @@
 //
 //   npm run build && npm run media
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createServer } from "node:net";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { openBrowser, recorder, sleep } from "./lib/cdp.mjs";
 
 const out = resolve(process.argv[2] ?? "docs/media");
@@ -21,8 +22,26 @@ const freePort = () => new Promise((res, rej) => {
   s.on("error", rej);
 });
 
+// Sample warnings in a throwaway settings folder: the daily one is over its limit (a red bar) and already marked
+// as notified today, so no real notification pops up while the pictures are taken.
+const configDir = mkdtempSync(join(tmpdir(), "aiusagemcp-media-"));
+const now = new Date();
+const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+writeFileSync(join(configDir, "settings.json"), JSON.stringify({
+  notifications: true,
+  limits: [
+    { id: "day-cost", period: "day", metric: "cost", amount: 50, enabled: true },
+    { id: "month-cost", period: "month", metric: "cost", amount: 1000, enabled: true },
+    { id: "week-tokens", period: "week", metric: "tokens", amount: 500e6, enabled: true },
+  ],
+  fired: { "day-cost": { period: today, amount: 50 } },
+}));
+
 const port = await freePort();
-const server = spawn(process.execPath, ["dist/cli.js", "--demo", "--no-open", "--port", String(port)], { stdio: "ignore" });
+const server = spawn(process.execPath, ["dist/cli.js", "dashboard", "--demo", "--no-open", "--port", String(port)], {
+  stdio: "ignore",
+  env: { ...process.env, AIUSAGEMCP_CONFIG_DIR: configDir },
+});
 const base = `http://127.0.0.1:${port}/`;
 for (let i = 0; i < 50; i++) {
   try { if ((await fetch(base)).ok) break; } catch { /* not up yet */ }
@@ -39,6 +58,7 @@ async function open(hash, { theme = "light", motion = "off" } = {}) {
   await sleep(400);
   await page.evaluate(`localStorage.setItem("aiusagemcp.theme", ${JSON.stringify(theme)}); localStorage.setItem("aiusagemcp.motion", ${JSON.stringify(motion)}); localStorage.setItem("aiusagemcp.claude-window", "on"); location.hash = ${JSON.stringify(hash)}; location.reload()`);
   await sleep(600);
+  await maskPath();
   await ready();
 }
 async function ready() {
@@ -55,6 +75,15 @@ const click = (selector, text) => page.evaluate(`(() => {
   if (!el) throw new Error("not found: " + ${JSON.stringify(selector + " " + (text ?? ""))});
   el.click();
 })()`);
+// The Warnings panel shows where the settings file is; the throwaway folder's path holds this computer's user
+// name, so the pictures show the usual Windows path instead (kept up while the page changes, for the GIF too).
+const maskPath = () => page.evaluate(`setInterval(() => {
+  const path = ["C:", "Users", "you", "AppData", "Roaming", "aiusagemcp", "settings.json"].join(String.fromCharCode(92));
+  for (const p of document.querySelectorAll(".limits p")) if (p.textContent.startsWith("Saved in ") && !p.dataset.masked) {
+    p.textContent = "Saved in " + path; p.dataset.masked = "1";
+  }
+}, 30)`);
+
 const still = async (name) => {
   await sleep(500);
   const f = resolve(out, name);
@@ -78,6 +107,9 @@ try {
   await still("models.png");
   await open("#/settings", { theme: "light" });
   await still("settings.png");
+  await page.evaluate(`document.querySelector(".limits").scrollIntoView({ block: "center" })`);
+  await sleep(300);
+  await still("warnings.png");
   await page.size(390, 844, true, 2);
   await open("#/overview", { theme: "light" });
   await still("phone.png");
@@ -129,6 +161,11 @@ try {
   await click("th.sortable", "Cost");
   await rec.burst(700);
   await rec.hold(1.8);
+  await click("a[data-page=settings]");
+  await rec.burst(1000);
+  await page.evaluate(`document.querySelector(".limits").scrollIntoView({ block: "center", behavior: "smooth" })`);
+  await rec.burst(1000);
+  await rec.hold(2.4);
   await click("a[data-page=overview]");
   await rec.burst(1000);
   await click(".seg button", "Dark");
@@ -138,4 +175,5 @@ try {
 } finally {
   await page.close();
   server.kill();
+  rmSync(configDir, { recursive: true, force: true });
 }

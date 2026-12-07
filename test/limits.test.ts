@@ -7,6 +7,7 @@ import type { UsageData } from "../src/data/types.js";
 import { configDir, createConfigStore } from "../src/limits/config.js";
 import { type Limit, type LimitSettings, limitStatuses, limitsToNotify, newLimitId, notificationText, parseSettings, periodStart } from "../src/limits/limits.js";
 import { createLimitMonitor } from "../src/limits/monitor.js";
+import { notificationOptions } from "../src/limits/notify.js";
 import { fixture } from "./helpers.js";
 
 const { daily } = normalizeUsage(fixture("usage.json"));
@@ -134,5 +135,18 @@ describe("monitor", () => {
     await monitor.check(data);
     expect(notify).not.toHaveBeenCalled();
     expect(config.read().fired).toHaveProperty("m");
+  });
+});
+
+describe("notificationOptions", () => {
+  it("names the app in the Windows header instead of the title", () => {
+    const o = notificationOptions("Daily cost limit reached", "msg", "win32", "/icon.png");
+    expect(o).toMatchObject({ title: "Daily cost limit reached", appID: "aiusagemcp", icon: "/icon.png" });
+  });
+  it("puts the app name in the title elsewhere, and leaves out a missing icon", () => {
+    const o = notificationOptions("Daily cost limit reached", "msg", "darwin", null);
+    expect(o.title).toBe("aiusagemcp: Daily cost limit reached");
+    expect(o).not.toHaveProperty("appID");
+    expect(o).not.toHaveProperty("icon");
   });
 });
