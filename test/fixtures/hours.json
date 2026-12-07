@@ -1,0 +1,103 @@
+{
+ "blocks": [
+  {
+   "id": "2026-12-03T18:00:00.000Z",
+   "startTime": "2026-12-03T18:00:00.000Z",
+   "endTime": "2026-12-03T19:00:00.000Z",
+   "actualEndTime": "2026-12-03T19:00:00.000Z",
+   "isGap": false,
+   "isActive": false,
+   "entries": 5,
+   "costUSD": 1.0,
+   "totalTokens": 43300,
+   "tokenCounts": {
+    "inputTokens": 100,
+    "outputTokens": 200,
+    "cacheCreationInputTokens": 3000,
+    "cacheReadInputTokens": 40000
+   },
+   "models": [
+    "claude-opus-x"
+   ]
+  },
+  {
+   "id": "2026-12-04T08:00:00.000Z",
+   "startTime": "2026-12-04T08:00:00.000Z",
+   "endTime": "2026-12-04T09:00:00.000Z",
+   "actualEndTime": "2026-12-04T09:00:00.000Z",
+   "isGap": false,
+   "isActive": false,
+   "entries": 5,
+   "costUSD": 2.5,
+   "totalTokens": 96000,
+   "tokenCounts": {
+    "inputTokens": 200,
+    "outputTokens": 800,
+    "cacheCreationInputTokens": 5000,
+    "cacheReadInputTokens": 90000
+   },
+   "models": [
+    "claude-opus-x",
+    "claude-haiku-x"
+   ]
+  },
+  {
+   "id": "gap-2026-12-04T09",
+   "startTime": "2026-12-04T09:00:00.000Z",
+   "endTime": "2026-12-04T13:00:00.000Z",
+   "actualEndTime": null,
+   "isGap": true,
+   "isActive": false,
+   "entries": 0,
+   "costUSD": 0,
+   "totalTokens": 0,
+   "tokenCounts": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheCreationInputTokens": 0,
+    "cacheReadInputTokens": 0
+   },
+   "models": []
+  },
+  {
+   "id": "2026-12-04T13:00:00.000Z",
+   "startTime": "2026-12-04T13:00:00.000Z",
+   "endTime": "2026-12-04T14:00:00.000Z",
+   "actualEndTime": "2026-12-04T14:00:00.000Z",
+   "isGap": false,
+   "isActive": false,
+   "entries": 5,
+   "costUSD": 0.75,
+   "totalTokens": 21200,
+   "tokenCounts": {
+    "inputTokens": 50,
+    "outputTokens": 150,
+    "cacheCreationInputTokens": 1000,
+    "cacheReadInputTokens": 20000
+   },
+   "models": [
+    "claude-haiku-x"
+   ]
+  },
+  {
+   "id": "2026-12-05T06:00:00.000Z",
+   "startTime": "2026-12-05T06:00:00.000Z",
+   "endTime": "2026-12-05T07:00:00.000Z",
+   "actualEndTime": "2026-12-05T07:00:00.000Z",
+   "isGap": false,
+   "isActive": true,
+   "entries": 5,
+   "costUSD": 3.0,
+   "totalTokens": 107200,
+   "tokenCounts": {
+    "inputTokens": 300,
+    "outputTokens": 900,
+    "cacheCreationInputTokens": 6000,
+    "cacheReadInputTokens": 100000
+   },
+   "models": [
+    "claude-opus-x"
+   ]
+  }
+ ]
+}

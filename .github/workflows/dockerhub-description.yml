@@ -1,0 +1,26 @@
+# Copies docs/dockerhub.md and the short description to the Docker Hub page whenever they change on main.
+name: Docker Hub page
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/dockerhub.md
+      - .github/workflows/dockerhub-description.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  description:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: peter-evans/dockerhub-description@v5
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: rachitasthana/aiusagemcp
+          short-description: "MCP server and dashboard of what your AI coding agents cost, with limit warnings."  # Docker Hub allows 100 characters
+          readme-filepath: ./docs/dockerhub.md

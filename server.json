@@ -1,0 +1,62 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.racstan/aiusagemcp",
+  "title": "aiusagemcp",
+  "description": "Usage and cost of your AI coding agents from ccusage, with limits that warn by system notification.",
+  "repository": {
+    "url": "https://github.com/racstan/aiusagemcp",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/racstan/aiusagemcp#readme",
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "aiusagemcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        },
+        {
+          "type": "named",
+          "name": "--since",
+          "description": "Only read usage from this day on (YYYY-MM-DD).",
+          "isRequired": false
+        },
+        {
+          "type": "named",
+          "name": "--offline",
+          "description": "Use ccusage's cached pricing instead of fetching it.",
+          "isRequired": false
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "AIUSAGEMCP_CONFIG_DIR",
+          "description": "Folder for settings.json (limits and notification settings). Default: your user config folder.",
+          "format": "filepath",
+          "isRequired": false
+        }
+      ]
+    },
+    {
+      "registryType": "pypi",
+      "identifier": "aiusagemcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

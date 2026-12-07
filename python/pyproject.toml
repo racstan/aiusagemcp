@@ -1,0 +1,48 @@
+# The Python package of aiusagemcp: the same MCP server and dashboard as on npm, run with Node from the
+# nodejs-wheel-binaries package, so `uvx aiusagemcp` works with no Node installed.
+# Build it with `npm run build:python` from the repository's folder, never from here directly:
+# that script puts the built dashboard in src/aiusagemcp/app and writes the version.
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aiusagemcp"
+dynamic = ["version"]
+description = "MCP server, web dashboard and terminal summary of what your AI coding agents cost (Claude Code, Codex, Gemini CLI and more), built on ccusage, with limits that warn you by system notification."
+readme = "README.md"
+license = "PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE.md"]
+authors = [{ name = "Rachit Asthana" }]
+requires-python = ">=3.9"
+dependencies = ["nodejs-wheel-binaries>=22"]
+keywords = ["mcp", "mcp-server", "ai", "usage", "cost", "limits", "dashboard", "claude-code", "codex", "gemini-cli", "ccusage"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development",
+]
+
+[project.urls]
+Homepage = "https://github.com/racstan/aiusagemcp#readme"
+Source = "https://github.com/racstan/aiusagemcp"
+Issues = "https://github.com/racstan/aiusagemcp/issues"
+Changelog = "https://github.com/racstan/aiusagemcp/blob/main/CHANGELOG.md"
+
+[project.scripts]
+aiusagemcp = "aiusagemcp:main"
+
+[tool.hatch.version]
+path = "src/aiusagemcp/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aiusagemcp"]
+# app/ and _version.py are made by the build script and kept out of git, so name them here.
+artifacts = ["src/aiusagemcp/app/**", "src/aiusagemcp/_version.py"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/aiusagemcp", "README.md", "LICENSE.md"]
+artifacts = ["src/aiusagemcp/app/**", "src/aiusagemcp/_version.py"]
