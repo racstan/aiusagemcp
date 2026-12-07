@@ -36,14 +36,11 @@ Changelog = "https://github.com/racstan/aiusagemcp/blob/main/CHANGELOG.md"
 aiusagemcp = "aiusagemcp:main"
 aiusagewebmcp = "aiusagemcp:main"
 
-[tool.hatch.build.targets.wheel]
-# the distribution is aiusagewebmcp (npm and PyPI refuse aiusagemcp as too close to ai-usage-mcp); the module keeps its name
-packages = ["src/aiusagemcp"]
-
 [tool.hatch.version]
 path = "src/aiusagemcp/_version.py"
 
 [tool.hatch.build.targets.wheel]
+# the distribution is aiusagewebmcp (npm refuses aiusagemcp as too close to ai-usage-mcp); the module keeps its name
 packages = ["src/aiusagemcp"]
 # app/ and _version.py are made by the build script and kept out of git, so name them here.
 artifacts = ["src/aiusagemcp/app/**", "src/aiusagemcp/_version.py"]

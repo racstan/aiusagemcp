@@ -15,6 +15,8 @@ permissions:
 jobs:
   description:
     runs-on: ubuntu-latest
+    # skipped until the repository has the Docker Hub variable and token (Settings > Secrets and variables > Actions)
+    if: vars.DOCKERHUB_USERNAME != ''
     steps:
       - uses: actions/checkout@v7
       - uses: peter-evans/dockerhub-description@v5
