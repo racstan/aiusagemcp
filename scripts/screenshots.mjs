@@ -163,6 +163,7 @@ try {
   await rec.hold(1.8);
   await click("a[data-page=settings]");
   await rec.burst(1000);
+  for (let i = 0; i < 40 && !(await page.evaluate(`!!document.querySelector(".limits")`)); i++) await rec.burst(100);
   await page.evaluate(`document.querySelector(".limits").scrollIntoView({ block: "center", behavior: "smooth" })`);
   await rec.burst(1000);
   await rec.hold(2.4);
