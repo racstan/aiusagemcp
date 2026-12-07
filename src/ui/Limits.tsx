@@ -9,8 +9,8 @@ interface LimitsResponse {
   settings: LimitSettings;
   path: string;
   statuses: LimitStatus[];
-  /** Whether `aiusagemcp hook install` was run for your Claude Code settings. */
-  hook: { installed: boolean; installCommand: string };
+  /** Per agent: whether `aiusagemcp hook install --agent <id>` was run for it. */
+  agents: { id: string; name: string; installed: boolean; installCommand: string }[];
 }
 
 const METRIC_LABEL: Record<Limit["metric"], string> = { cost: "Cost (USD)", tokens: "Tokens" };
@@ -38,7 +38,7 @@ export function LimitsPanel() {
   const [resp, setResp] = useState<LimitsResponse>();
   const [draft, setDraft] = useState<Limit[]>([]);
   const [notifications, setNotifications] = useState(true);
-  const [claudeHook, setClaudeHook] = useState(true);
+  const [agentHook, setAgentHook] = useState(true);
   const [minutes, setMinutes] = useState(5);
   const [error, setError] = useState<string>();
   const [note, setNote] = useState<string>();
@@ -48,7 +48,7 @@ export function LimitsPanel() {
     setResp(r);
     setDraft(r.settings.limits);
     setNotifications(r.settings.notifications);
-    setClaudeHook(r.settings.claudeCodeHook);
+    setAgentHook(r.settings.agentHook);
     setMinutes(r.settings.checkIntervalMinutes);
     setError(undefined);
   }, []);
@@ -72,7 +72,7 @@ export function LimitsPanel() {
   }, [take]);
 
   const save = async (change: Partial<LimitSettings>) => {
-    const next: LimitSettings = { ...(resp?.settings ?? { notifications, checkIntervalMinutes: minutes, claudeCodeHook: claudeHook, limits: draft }), ...change };
+    const next: LimitSettings = { ...(resp?.settings ?? { notifications, checkIntervalMinutes: minutes, agentHook, limits: draft }), ...change };
     setBusy(true);
     setNote(undefined);
     try {
@@ -115,19 +115,19 @@ export function LimitsPanel() {
       </label>
       <label className="switch-row">
         <span className="switch-text">
-          <b>Tell me in Claude Code</b>
-          <span>When a limit is reached, show a message in Claude Code on your next prompt (and let Claude know), once per limit per period.</span>
+          <b>Tell me in my AI agent</b>
+          <span>When a limit is reached, show a message in your AI agent (Claude Code, Codex CLI, Gemini CLI, VS Code) on your next prompt, once per limit per period and agent.</span>
         </span>
-        <input type="checkbox" role="switch" className="switch" checked={claudeHook} disabled={busy}
-          onChange={(e) => { setClaudeHook(e.target.checked); void save({ claudeCodeHook: e.target.checked }); }} />
+        <input type="checkbox" role="switch" className="switch" checked={agentHook} disabled={busy}
+          onChange={(e) => { setAgentHook(e.target.checked); void save({ agentHook: e.target.checked }); }} />
       </label>
-      {resp && (
-        <p className="s limit-hook" role="status">
-          {resp.hook.installed
-            ? "The hook is installed in your Claude Code settings."
-            : <>The hook is not installed in your Claude Code settings yet. Run <code>{resp.hook.installCommand}</code> in a terminal to add it.</>}
+      {resp?.agents.map((a) => (
+        <p key={a.id} className="s limit-hook" role="status" data-agent={a.id}>
+          {a.installed
+            ? <>{a.name}: the hook is installed.</>
+            : <>{a.name}: not installed yet. Run <code>{a.installCommand}</code> in a terminal to add it.</>}
         </p>
-      )}
+      ))}
       <label className="limit-interval">
         <span>Check usage every</span>
         <input className="field" type="number" min={MIN_CHECK_MINUTES} max={MAX_CHECK_MINUTES} step={1} aria-label="Check usage every N minutes" value={Number.isFinite(minutes) ? minutes : ""}

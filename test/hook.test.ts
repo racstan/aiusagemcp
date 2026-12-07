@@ -18,11 +18,11 @@ const NOW = new Date(2026, 11, 4, 12);
 const lim = (p: Partial<Limit> = {}): Limit => ({ id: "m", period: "month", metric: "cost", amount: 20, enabled: true, ...p });
 const tmp = () => mkdtempSync(join(tmpdir(), "aium-hook-"));
 
-function setup(opts: { limits?: Limit[]; claudeCodeHook?: boolean; checkIntervalMinutes?: number; cacheAgeMs?: number | null } = {}) {
+function setup(opts: { limits?: Limit[]; agentHook?: boolean; checkIntervalMinutes?: number; cacheAgeMs?: number | null } = {}) {
   const dir = tmp();
   const config = createConfigStore(dir);
   const cache = createCacheStore(dir);
-  const settings = { notifications: true, checkIntervalMinutes: opts.checkIntervalMinutes ?? 5, claudeCodeHook: opts.claudeCodeHook ?? true, limits: opts.limits ?? [lim()] };
+  const settings = { notifications: true, checkIntervalMinutes: opts.checkIntervalMinutes ?? 5, agentHook: opts.agentHook ?? true, limits: opts.limits ?? [lim()] };
   config.saveSettings(settings);
   if (opts.cacheAgeMs !== null) cache.write({ updatedAt: new Date(NOW.getTime() - (opts.cacheAgeMs ?? 60_000)).toISOString(), statuses: limitStatuses(data, settings, "2026-12-04") });
   const refresh = vi.fn<Refresh>(async () => data);
@@ -46,7 +46,7 @@ describe("hook output", () => {
     expect(await setup({ limits: [] }).run()).toBeNull();
   });
   it("says nothing when the hook switch is off", async () => {
-    const { run, refresh, config } = setup({ claudeCodeHook: false });
+    const { run, refresh, config } = setup({ agentHook: false });
     expect(await run()).toBeNull();
     expect(refresh).not.toHaveBeenCalled();
     expect(config.read().hookFired).toEqual({});
@@ -54,7 +54,7 @@ describe("hook output", () => {
   it("tells once per period and keeps its own record apart from the notification's", async () => {
     const { run, config } = setup();
     expect(await run()).not.toBeNull();
-    expect(config.read().hookFired).toEqual({ m: { period: "2026-12-01", amount: 20 } });
+    expect(config.read().hookFired).toEqual({ claude: { m: { period: "2026-12-01", amount: 20 } } });
     expect(config.read().fired).toEqual({});
     expect(await run()).toBeNull();
     // a notification already shown does not stop the hook message
@@ -134,7 +134,7 @@ describe("installing the hook", () => {
     const p = join(tmp(), "claude", "settings.json");
     expect(isHookInstalled(p)).toBe(false);
     expect(installHook(p)).toMatchObject({ ok: true, changed: true });
-    expect(read(p).hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "command", command: HOOK_COMMAND, timeout: 20 }] }]);
+    expect(read(p).hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "command", command: "npx -y aiusagemcp hook --agent claude", timeout: 20 }] }]);
     expect(isHookInstalled(p)).toBe(true);
   });
   it("merges into existing hooks and settings without touching them, and keeps a .bak", () => {

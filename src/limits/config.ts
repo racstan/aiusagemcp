@@ -18,8 +18,8 @@ export interface ConfigFile {
   settings: LimitSettings;
   /** Which limits already showed a system notification this period. */
   fired: FiredState;
-  /** Which limits the Claude Code hook already reported this period (kept apart from `fired`, so each happens once). */
-  hookFired: FiredState;
+  /** Per agent (claude, codex, ...): which limits its hook already reported this period (kept apart from `fired` and from the other agents, so each tells you once). */
+  hookFired: Record<string, FiredState>;
 }
 
 export interface ConfigStore {
@@ -28,7 +28,7 @@ export interface ConfigStore {
   read(): ConfigFile;
   saveSettings(s: LimitSettings): LimitSettings;
   saveFired(f: FiredState): void;
-  saveHookFired(f: FiredState): void;
+  saveHookFired(agent: string, f: FiredState): void;
 }
 
 /** The latest limit statuses, written after each refresh so the hook need not run ccusage on every prompt. */
@@ -68,6 +68,20 @@ export function createCacheStore(dir: string = configDir()): CacheStore {
   };
 }
 
+/** The hook records: per agent. Before other agents existed this was one flat record (Claude Code's), which is read as claude's. */
+function parseHookFired(v: unknown): Record<string, FiredState> {
+  if (typeof v !== "object" || v === null) return {};
+  const o = v as Record<string, unknown>;
+  const isRecord = (x: unknown) => typeof (x as { period?: unknown })?.period === "string" && typeof (x as { amount?: unknown }).amount === "number";
+  if (Object.values(o).some(isRecord)) return { claude: parseFired(o) };
+  const out: Record<string, FiredState> = {};
+  for (const [agent, f] of Object.entries(o)) {
+    const p = parseFired(f);
+    if (Object.keys(p).length > 0) out[agent] = p;
+  }
+  return out;
+}
+
 function parseFired(v: unknown): FiredState {
   const out: FiredState = {};
   if (typeof v !== "object" || v === null) return out;
@@ -89,11 +103,11 @@ export function createConfigStore(dir: string = configDir()): ConfigStore {
     }
     const o = (raw ?? {}) as { fired?: unknown; hookFired?: unknown };
     const s = parseSettings(raw);
-    return { settings: typeof s === "string" ? structuredClone(DEFAULT_SETTINGS) : s, fired: parseFired(o.fired), hookFired: parseFired(o.hookFired) };
+    return { settings: typeof s === "string" ? structuredClone(DEFAULT_SETTINGS) : s, fired: parseFired(o.fired), hookFired: parseHookFired(o.hookFired) };
   };
   const write = (c: ConfigFile) => {
-    const { notifications, checkIntervalMinutes, claudeCodeHook, limits } = c.settings;
-    writeAtomic(path, `${JSON.stringify({ notifications, checkIntervalMinutes, claudeCodeHook, limits, fired: c.fired, hookFired: c.hookFired }, null, 2)}\n`);
+    const { notifications, checkIntervalMinutes, agentHook, limits } = c.settings;
+    writeAtomic(path, `${JSON.stringify({ notifications, checkIntervalMinutes, agentHook, limits, fired: c.fired, hookFired: c.hookFired }, null, 2)}\n`);
   };
   return {
     path,
@@ -102,14 +116,15 @@ export function createConfigStore(dir: string = configDir()): ConfigStore {
       const cur = read();
       // drop fired records of removed limits; the check itself ignores records whose amount changed
       const keep = (f: FiredState) => Object.fromEntries(Object.entries(f).filter(([id]) => settings.limits.some((l) => l.id === id)));
-      write({ settings, fired: keep(cur.fired), hookFired: keep(cur.hookFired) });
+      write({ settings, fired: keep(cur.fired), hookFired: Object.fromEntries(Object.entries(cur.hookFired).map(([a, f]) => [a, keep(f)])) });
       return settings;
     },
     saveFired(fired) {
       write({ ...read(), fired });
     },
-    saveHookFired(hookFired) {
-      write({ ...read(), hookFired });
+    saveHookFired(agent, f) {
+      const cur = read();
+      write({ ...cur, hookFired: { ...cur.hookFired, [agent]: f } });
     },
   };
 }

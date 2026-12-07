@@ -15,7 +15,7 @@ const config = createConfigStore(mkdtempSync(join(tmpdir(), "aium-mcp-")));
 const notify = vi.fn(async () => ({ ok: true }));
 const monitor = createLimitMonitor({ config, notify, now });
 const store = createStore({ runner: fakeRunner(), now, onRefresh: (r) => void monitor.check(r.data) });
-const server = createMcpServer({ store, config, monitor, notify, version: "0.0.0-test", now });
+const server = createMcpServer({ store, config, monitor, notify, version: "0.0.0-test", now, agentHookPaths: { claude: join(tmpdir(), "aium-none", "a.json"), codex: join(tmpdir(), "aium-none", "b.json"), gemini: join(tmpdir(), "aium-none", "c.json"), vscode: join(tmpdir(), "aium-none", "d.json") } });
 const client = new Client({ name: "test", version: "1" });
 
 beforeAll(async () => {
@@ -67,16 +67,19 @@ describe("MCP server", () => {
     expect(list.json.notifications).toBe(true);
     expect(list.json.limits[0]).toMatchObject({ id: "month-cost", over: true, percentUsed: 149 });
     expect((await tool("set_limit", { id: "nope", period: "day", metric: "cost", amount: 1 })).isError).toBe(true);
-    expect((await tool("set_notifications", { enabled: false })).json).toEqual({ notifications: false, claudeCodeHook: true, checkIntervalMinutes: 5 });
+    expect((await tool("set_notifications", { enabled: false })).json).toEqual({ notifications: false, agentHook: true, checkIntervalMinutes: 5 });
     expect(config.read().settings.notifications).toBe(false);
     expect((await tool("remove_limit", { id: "month-cost" })).json.limits).toEqual([]);
     expect((await tool("remove_limit", { id: "month-cost" })).isError).toBe(true);
   });
-  it("sets the check interval and the Claude Code hook, and shows them in list_limits", async () => {
-    expect((await tool("list_limits")).json).toMatchObject({ checkIntervalMinutes: 5, claudeCodeHook: true });
-    expect((await tool("set_notifications", { checkIntervalMinutes: 15, claudeCodeHook: false })).json).toEqual({ notifications: false, claudeCodeHook: false, checkIntervalMinutes: 15 });
-    expect(config.read().settings).toMatchObject({ checkIntervalMinutes: 15, claudeCodeHook: false });
-    expect((await tool("list_limits")).json).toMatchObject({ checkIntervalMinutes: 15, claudeCodeHook: false });
+  it("lists which agents have the hook", async () => {
+    expect((await tool("list_limits")).json).toMatchObject({ hookAgents: [{ id: "claude", installed: false }, { id: "codex", installed: false }, { id: "gemini", installed: false }, { id: "vscode", installed: false }] });
+  });
+  it("sets the check interval and the agent hook, and shows them in list_limits", async () => {
+    expect((await tool("list_limits")).json).toMatchObject({ checkIntervalMinutes: 5, agentHook: true });
+    expect((await tool("set_notifications", { checkIntervalMinutes: 15, agentHook: false })).json).toEqual({ notifications: false, agentHook: false, checkIntervalMinutes: 15 });
+    expect(config.read().settings).toMatchObject({ checkIntervalMinutes: 15, agentHook: false });
+    expect((await tool("list_limits")).json).toMatchObject({ checkIntervalMinutes: 15, agentHook: false });
     expect((await tool("set_notifications", { checkIntervalMinutes: 0 })).isError).toBe(true);
     expect((await tool("set_notifications", { checkIntervalMinutes: 1441 })).isError).toBe(true);
     expect((await tool("set_notifications", {})).isError).toBe(true);

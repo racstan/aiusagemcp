@@ -1,4 +1,6 @@
 // The MCP server (stdio): usage and cost from ccusage as tools, plus the warning limits.
+import { agentHookStatuses } from "./hookInstall.js";
+import type { AgentId } from "./agents.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -21,6 +23,8 @@ export interface McpOptions {
   notify: Notifier;
   version: string;
   now?: () => Date;
+  /** Hook files to look for each agent's hook in; default the user's. Tests point them at a temp dir. */
+  agentHookPaths?: Partial<Record<AgentId, string>>;
 }
 
 const PERIODS = ["today", "yesterday", "this_week", "this_month", "last_7_days", "last_30_days", "all"] as const;
@@ -54,7 +58,7 @@ export function createMcpServer(opts: McpOptions): McpServer {
   const now = opts.now ?? (() => new Date());
   const server = new McpServer(
     { name: "aiusagemcp", version: opts.version },
-    { instructions: "Usage and cost of the user's AI coding agents (Claude Code, Codex, Gemini CLI and more), read from local logs with ccusage. Costs are in US dollars. Limits are warnings: when usage crosses one, the user gets a system notification (and, with the Claude Code hook installed, a message in Claude Code) once per period." },
+    { instructions: "Usage and cost of the user's AI coding agents (Claude Code, Codex, Gemini CLI and more), read from local logs with ccusage. Costs are in US dollars. Limits are warnings: when usage crosses one, the user gets a system notification (and, with the prompt hook installed for an agent such as Claude Code, Codex CLI, Gemini CLI or VS Code, a message in that agent on the next prompt) once per period." },
   );
 
   const fresh = async (): Promise<UsageResponse> => {
@@ -117,7 +121,7 @@ export function createMcpServer(opts: McpOptions): McpServer {
 
   server.registerTool("list_limits", {
     title: "List limits",
-    description: "The warning limits, how much of each is used in its current period, whether system notifications and the Claude Code hook are on, and how often (in minutes) usage is checked.",
+    description: "The warning limits, how much of each is used in its current period, whether system notifications and the agent prompt hook are on, which agents have the hook installed, and how often (in minutes) usage is checked.",
     annotations: { readOnlyHint: true },
   }, async () => {
     const { settings } = opts.config.read();
@@ -125,7 +129,8 @@ export function createMcpServer(opts: McpOptions): McpServer {
     return json({
       notifications: settings.notifications,
       checkIntervalMinutes: settings.checkIntervalMinutes,
-      claudeCodeHook: settings.claudeCodeHook,
+      agentHook: settings.agentHook,
+      hookAgents: agentHookStatuses(opts.agentHookPaths).map(({ id, name, installed }) => ({ id, name, installed })),
       settingsFile: opts.config.path,
       limits: r.updatedAt === null ? settings.limits : opts.monitor.statuses(r.data).map(statusJson),
     });
@@ -171,24 +176,26 @@ export function createMcpServer(opts: McpOptions): McpServer {
 
   server.registerTool("set_notifications", {
     title: "Change notification settings",
-    description: "Turns the system notifications for crossed limits on or off, turns the Claude Code hook on or off (it tells the user in Claude Code when a limit is over; it must also be installed with `aiusagemcp hook install`), and sets how often usage is checked. Give any of them; the limits stay.",
+    description: "Turns the system notifications for crossed limits on or off, turns the agent hook on or off (it tells the user in their AI agent when a limit is over; it must also be installed per agent with `aiusagemcp hook install --agent <claude|codex|gemini|vscode>`), and sets how often usage is checked. Give any of them; the limits stay.",
     inputSchema: {
       enabled: z.boolean().optional().describe("System notifications on or off"),
-      claudeCodeHook: z.boolean().optional().describe("The Claude Code hook message on or off"),
+      agentHook: z.boolean().optional().describe("The hook message in the user's AI agents on or off"),
+      claudeCodeHook: z.boolean().optional().describe("Old name of agentHook"),
       checkIntervalMinutes: z.number().int().min(MIN_CHECK_MINUTES).max(MAX_CHECK_MINUTES).optional().describe("Check usage every this many minutes (1 to 1440, default 5)"),
     },
     annotations: { idempotentHint: true },
-  }, ({ enabled, claudeCodeHook, checkIntervalMinutes }) => {
-    if (enabled === undefined && claudeCodeHook === undefined && checkIntervalMinutes === undefined) return fail("Give at least one of enabled, claudeCodeHook or checkIntervalMinutes");
+  }, ({ enabled, agentHook: hook, claudeCodeHook, checkIntervalMinutes }) => {
+    const agentHook = hook ?? claudeCodeHook;
+    if (enabled === undefined && agentHook === undefined && checkIntervalMinutes === undefined) return fail("Give at least one of enabled, agentHook or checkIntervalMinutes");
     const { settings } = opts.config.read();
     const next = {
       ...settings,
       ...(enabled === undefined ? {} : { notifications: enabled }),
-      ...(claudeCodeHook === undefined ? {} : { claudeCodeHook }),
+      ...(agentHook === undefined ? {} : { agentHook }),
       ...(checkIntervalMinutes === undefined ? {} : { checkIntervalMinutes }),
     };
     opts.config.saveSettings(next);
-    return json({ notifications: next.notifications, claudeCodeHook: next.claudeCodeHook, checkIntervalMinutes: next.checkIntervalMinutes });
+    return json({ notifications: next.notifications, agentHook: next.agentHook, checkIntervalMinutes: next.checkIntervalMinutes });
   });
 
   server.registerTool("send_test_notification", {

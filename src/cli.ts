@@ -9,7 +9,8 @@ import { createCcusageRunner } from "./data/runner.js";
 import { createStore } from "./data/store.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { ccusageRefresh, runHook } from "./hook.js";
-import { claudeSettingsPath, installHook, uninstallHook } from "./hookInstall.js";
+import { AGENT_IDS, type AgentId } from "./agents.js";
+import { agentHookPath, claudeSettingsPath, detectAgents, installHook, uninstallHook } from "./hookInstall.js";
 import { createCacheStore, createConfigStore } from "./limits/config.js";
 import { createLimitMonitor } from "./limits/monitor.js";
 import { sendTestNotification, systemNotifier } from "./limits/notify.js";
@@ -37,13 +38,20 @@ export function openBrowser(url: string): void {
   } catch { /* the URL is printed anyway */ }
 }
 
-function changeHook(action: "install" | "uninstall", project: boolean): number {
-  const r = (action === "install" ? installHook : uninstallHook)(claudeSettingsPath({ project }));
-  (r.ok ? console.log : console.error)(r.message);
-  return r.ok ? 0 : 1;
+function changeHook(action: "install" | "uninstall", agent: AgentId, all: boolean, project: boolean): number {
+  const change = action === "install" ? installHook : uninstallHook;
+  const targets = all ? detectAgents() : [agent];
+  if (targets.length === 0) { console.log(`No supported agent folder was found (looked for ${AGENT_IDS.join(", ")}). Nothing was changed.`); return 0; }
+  let code = 0;
+  for (const a of targets) {
+    const r = change(a === "claude" && project && !all ? claudeSettingsPath({ project }) : agentHookPath(a), a);
+    (r.ok ? console.log : console.error)(r.message);
+    if (!r.ok) code = 1;
+  }
+  return code;
 }
 
-/** Waits for Claude Code to finish sending the prompt JSON (not used), but never for long. */
+/** Waits for the agent to finish sending the prompt JSON (not used), but never for long. */
 const drainStdin = (): Promise<void> =>
   new Promise((resolve) => {
     const t = setTimeout(resolve, 300);
@@ -52,11 +60,11 @@ const drainStdin = (): Promise<void> =>
     process.stdin.resume();
   });
 
-/** Runs as a Claude Code UserPromptSubmit hook: prints JSON when a limit is newly over, and always exits 0. */
-async function runHookCommand(): Promise<number> {
+/** Runs as an agent's prompt hook: prints JSON when a limit is newly over, and always exits 0. */
+async function runHookCommand(agent: AgentId): Promise<number> {
   try {
     await drainStdin();
-    const out = await runHook({ config: createConfigStore(), cache: createCacheStore(), refresh: ccusageRefresh() });
+    const out = await runHook({ config: createConfigStore(), cache: createCacheStore(), refresh: ccusageRefresh(), agent });
     if (out) await new Promise<void>((resolve) => process.stdout.write(`${out}\n`, () => resolve()));
   } catch { /* never break the prompt */ }
   process.exit(0);
@@ -66,7 +74,7 @@ async function main(): Promise<number> {
   const o = parseArgs(process.argv.slice(2));
   if (o.error) {
     console.error(`${o.error}\n\n${HELP}`);
-    return o.command === "hook" ? 1 : 2; // exit 2 from a Claude Code hook would block the prompt
+    return o.command === "hook" ? 1 : 2; // exit 2 from an agent hook would block the prompt
   }
   if (o.command === "help") { console.log(HELP); return 0; }
   if (o.command === "version") { console.log(version()); return 0; }
@@ -78,7 +86,7 @@ async function main(): Promise<number> {
     return 0;
   }
 
-  if (o.command === "hook") return o.hookAction === "run" ? runHookCommand() : changeHook(o.hookAction, o.project);
+  if (o.command === "hook") return o.hookAction === "run" ? runHookCommand(o.agent) : changeHook(o.hookAction, o.agent, o.all, o.project);
 
   // read each time, so a change in the settings applies without a restart
   const checkEveryMs = () => config.read().settings.checkIntervalMinutes * 60_000;

@@ -1,11 +1,13 @@
-// `aiusagemcp hook`: what Claude Code runs on every prompt (UserPromptSubmit). When a limit is over it tells the
-// user (systemMessage) and Claude (additionalContext), once per limit per period. It must never block or break the
+// `aiusagemcp hook [--agent <name>]`: what an AI agent runs before each prompt (Claude Code UserPromptSubmit, Codex
+// UserPromptSubmit, Gemini CLI BeforeAgent, VS Code UserPromptSubmit). When a limit is over it tells the user
+// (systemMessage) and, where the agent supports it, the model (additionalContext), once per limit per period and per agent. It must never block or break the
 // prompt, so it is quick (a small cache the monitor keeps up to date instead of ccusage on every prompt), has a hard
 // time budget, swallows every error and always exits 0.
 import { dayString } from "./data/filter.js";
 import { normalizeUsage } from "./data/normalize.js";
 import { createCcusageRunner } from "./data/runner.js";
 import { ccusageArgs } from "./data/store.js";
+import { AGENTS, type AgentId } from "./agents.js";
 import type { UsageData } from "./data/types.js";
 import type { CacheStore, ConfigStore } from "./limits/config.js";
 import { type Limit, type LimitStatus, hookText, limitStatuses, limitsToNotify, periodStart } from "./limits/limits.js";
@@ -22,6 +24,8 @@ export interface HookDeps {
   cache: CacheStore;
   /** Reads usage from this day on; may fail or hang (the hook then uses the old cache, or says nothing). */
   refresh: Refresh;
+  /** Which agent's output format and once-per-period record to use (default claude). */
+  agent?: AgentId;
   now?: () => Date;
   budgetMs?: number;
 }
@@ -52,7 +56,7 @@ const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
     p.then((v) => { clearTimeout(t); resolve(v); }, (e: unknown) => { clearTimeout(t); reject(e instanceof Error ? e : new Error(String(e))); });
   });
 
-/** The JSON to print for Claude Code, or null to print nothing. Never throws. */
+/** The JSON to print for the agent, or null to print nothing. Never throws. */
 export async function runHook(deps: HookDeps): Promise<string | null> {
   try {
     return await withTimeout(hookOutput(deps), deps.budgetMs ?? HOOK_BUDGET_MS);
@@ -64,7 +68,8 @@ export async function runHook(deps: HookDeps): Promise<string | null> {
 async function hookOutput(deps: HookDeps): Promise<string | null> {
   const now = deps.now ?? (() => new Date());
   const { settings, hookFired } = deps.config.read();
-  if (!settings.claudeCodeHook) return null;
+  if (!settings.agentHook) return null;
+  const agent = deps.agent ?? "claude";
   const enabled = settings.limits.filter((l) => l.enabled);
   if (enabled.length === 0) return null;
   const today = dayString(now());
@@ -86,21 +91,20 @@ async function hookOutput(deps: HookDeps): Promise<string | null> {
   }
   if (!statuses) return null;
 
-  const r = limitsToNotify(statuses, hookFired);
+  const r = limitsToNotify(statuses, hookFired[agent] ?? {});
   if (r.notify.length === 0) return null;
   // record before printing, so a second prompt at the same moment stays quiet
-  deps.config.saveHookFired(r.fired);
-  return hookJson(r.notify);
+  deps.config.saveHookFired(agent, r.fired);
+  return hookJson(r.notify, agent);
 }
 
-/** The documented UserPromptSubmit output: systemMessage is shown to the user, additionalContext goes to Claude. */
-export function hookJson(over: LimitStatus[]): string {
+/** The agent's documented output: the message is shown to the user, and the context goes to the model where the agent has a field for it. */
+export function hookJson(over: LimitStatus[], agent: AgentId = "claude"): string {
   const messages = over.map(hookText);
-  return JSON.stringify({
-    systemMessage: messages.join("\n"),
-    hookSpecificOutput: {
-      hookEventName: "UserPromptSubmit",
-      additionalContext: `${messages.join(" ")} The user has already been shown this message, so there is no need to repeat it. Mention it briefly only if it matters for the request.`,
-    },
-  });
+  return JSON.stringify(
+    AGENTS[agent].output(
+      messages.join("\n"),
+      `${messages.join(" ")} The user has already been shown this message, so there is no need to repeat it. Mention it briefly only if it matters for the request.`,
+    ),
+  );
 }

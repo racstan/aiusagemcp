@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import type { UsageStore } from "./data/store.js";
 import type { ConfigStore } from "./limits/config.js";
-import { claudeSettingsPath, isHookInstalled } from "./hookInstall.js";
+import type { AgentId } from "./agents.js";
+import { agentHookStatuses } from "./hookInstall.js";
 import { parseSettings } from "./limits/limits.js";
 import type { LimitMonitor } from "./limits/monitor.js";
 import { type Notifier, sendTestNotification } from "./limits/notify.js";
@@ -52,8 +53,8 @@ export interface AppOptions {
   config?: ConfigStore;
   monitor?: LimitMonitor;
   notify?: Notifier;
-  /** Claude Code settings file to look for the hook in; default the user's. Tests point it at a temp dir. */
-  claudeSettingsPath?: string;
+  /** Hook files to look for each agent's hook in; default the user's. Tests point them at a temp dir. */
+  agentHookPaths?: Partial<Record<AgentId, string>>;
 }
 
 const MAX_BODY = 64 * 1024;
@@ -76,7 +77,7 @@ function limitsBody(opts: AppOptions) {
   const { settings } = opts.config!.read();
   const r = opts.store.get();
   return { settings, path: opts.config!.path, statuses: r.updatedAt !== null && opts.monitor ? opts.monitor.statuses(r.data) : [],
-    hook: { installed: isHookInstalled(opts.claudeSettingsPath ?? claudeSettingsPath()), installCommand: `npx -y aiusagemcp hook install` } };
+    agents: agentHookStatuses(opts.agentHookPaths) };
 }
 
 export function createApp(opts: AppOptions): Server {

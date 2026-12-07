@@ -25,8 +25,8 @@ export interface LimitSettings {
   notifications: boolean;
   /** How often (in minutes) the MCP server and the dashboard refresh usage and check the limits. */
   checkIntervalMinutes: number;
-  /** Let the Claude Code hook (`aiusagemcp hook`) tell the user, and Claude, when a limit is over. */
-  claudeCodeHook: boolean;
+  /** Let the prompt hook (`aiusagemcp hook`) tell the user, and the agent, when a limit is over (all agents; was `claudeCodeHook`). */
+  agentHook: boolean;
   limits: Limit[];
 }
 
@@ -47,7 +47,7 @@ export interface LimitStatus {
   over: boolean;
 }
 
-export const DEFAULT_SETTINGS: LimitSettings = { notifications: true, checkIntervalMinutes: DEFAULT_CHECK_MINUTES, claudeCodeHook: true, limits: [] };
+export const DEFAULT_SETTINGS: LimitSettings = { notifications: true, checkIntervalMinutes: DEFAULT_CHECK_MINUTES, agentHook: true, limits: [] };
 
 export const periodStart = (period: LimitPeriod, today: string): string =>
   period === "day" ? today : period === "week" ? weekStart(today) : monthStart(today);
@@ -120,8 +120,8 @@ export function parseSettings(v: unknown): LimitSettings | string {
   const checkIntervalMinutes = v.checkIntervalMinutes ?? DEFAULT_CHECK_MINUTES;
   if (typeof checkIntervalMinutes !== "number" || !Number.isInteger(checkIntervalMinutes) || checkIntervalMinutes < MIN_CHECK_MINUTES || checkIntervalMinutes > MAX_CHECK_MINUTES)
     return `checkIntervalMinutes must be a whole number from ${MIN_CHECK_MINUTES} to ${MAX_CHECK_MINUTES}`;
-  const claudeCodeHook = v.claudeCodeHook ?? true;
-  if (typeof claudeCodeHook !== "boolean") return "claudeCodeHook must be true or false";
+  const agentHook = v.agentHook ?? v.claudeCodeHook ?? true; // claudeCodeHook is the name before other agents were supported
+  if (typeof agentHook !== "boolean") return "agentHook must be true or false";
   const raw = v.limits ?? [];
   if (!Array.isArray(raw)) return "limits must be a list";
   if (raw.length > 50) return "At most 50 limits";
@@ -132,7 +132,7 @@ export function parseSettings(v: unknown): LimitSettings | string {
     if (limits.some((x) => x.id === l.id)) return `Two limits have the id "${l.id}"`;
     limits.push(l);
   }
-  return { notifications, checkIntervalMinutes, claudeCodeHook, limits };
+  return { notifications, checkIntervalMinutes, agentHook, limits };
 }
 
 /** A short id for a new limit, such as "month-cost" or "month-cost-2". */

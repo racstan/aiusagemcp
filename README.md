@@ -38,7 +38,7 @@ In Claude Code: `claude mcp add aiusagemcp -- npx -y aiusagemcp`. Then ask your 
 | `list_limits` | Your limits, how much of each is used this period, and whether notifications are on |
 | `set_limit` | Add or change a limit: `period` (day, week, month), `metric` (cost in USD, or tokens) and `amount` |
 | `remove_limit` | Remove a limit |
-| `set_notifications` | Turn the system notifications and the Claude Code hook message on or off, and set how often usage is checked |
+| `set_notifications` | Turn the system notifications and the agent hook message on or off, and set how often usage is checked |
 | `send_test_notification` | Show a test notification, to check they reach you |
 
 ### The dashboard
@@ -69,23 +69,35 @@ Usage is checked when the MCP server or the dashboard starts and then every 5 mi
 
 Set `AIUSAGEMCP_CONFIG_DIR` to keep it somewhere else. `aiusagemcp test-notification` shows a test notification.
 
-### Tell me in Claude Code
+### Tell me in my AI agent
 
-A system notification is easy to miss while you work. The Claude Code hook shows the same warning inside Claude Code: on your next prompt after a limit is crossed, you see a line like
+A system notification is easy to miss while you work. A prompt hook shows the same warning inside your AI agent: on your next prompt after a limit is crossed, you see a line like
 
 ```
 aiusagemcp: you have used $59.30 today, over your daily limit of $50.00.
 ```
 
-and Claude is told too, so it knows. It is once per limit per period, like the notification, and the two are tracked separately (you get both). Add it to your Claude Code user settings (`~/.claude/settings.json`) with:
+and, where the agent has a field for it, the model is told too, so it knows. It is once per limit per period and per agent, like the notification, and these are tracked separately (you get all of them). Install it for the agents you use:
 
 ```sh
-npx -y aiusagemcp hook install
+npx -y aiusagemcp hook install --agent claude    # or codex, gemini, vscode
+npx -y aiusagemcp hook install --all             # every supported agent whose config folder exists
 ```
 
-Use `--project` to add it to `./.claude/settings.json` instead. The command merges into your existing `hooks.UserPromptSubmit` and leaves your other hooks and settings alone, does nothing if it is already there, and keeps the old file as `settings.json.bak`. It writes the command `npx -y aiusagemcp hook`, which works on Windows, macOS and Linux. `aiusagemcp hook uninstall` removes only its own entry. Claude Code reads hooks when a session starts, so open a new session afterwards.
+| Agent (`--agent`) | Event | File written | What you see | Limitations |
+| --- | --- | --- | --- | --- |
+| Claude Code (`claude`) | `UserPromptSubmit` | `~/.claude/settings.json` (`CLAUDE_CONFIG_DIR`; `--project` for `./.claude/settings.json`) | A system message in the transcript, and Claude is told | Read when a session starts |
+| Codex CLI (`codex`) | `UserPromptSubmit` | `$CODEX_HOME/hooks.json` (default `~/.codex/hooks.json`) | The `systemMessage`, and extra developer context for the model | Codex asks you to review and trust a new hook once (`/hooks`). The docs list Windows paths and a `commandWindows` override but do not state Windows support outright |
+| Gemini CLI (`gemini`) | `BeforeAgent` | `~/.gemini/settings.json` | The `systemMessage` in the terminal, and the context appended to that turn's prompt | The docs say hooks are on unless you ran `/hooks disable-all`; the Gemini CLI docs announce its replacement by Antigravity CLI (June 2026), whose hooks this does not cover |
+| VS Code Copilot agent (`vscode`) | `UserPromptSubmit` | `~/.copilot/hooks/aiusagemcp.json` (`COPILOT_HOME`) | A warning (`systemMessage`) to you | VS Code documents no context field for this event, so the model is not told. The Copilot CLI/cloud docs say `userPromptSubmitted` output from config files is dropped, so this is for VS Code only. If VS Code also reads your Claude Code hooks you may see the message twice (not confirmed by the docs) |
 
-The **Tell me in Claude Code** switch in the Warnings panel (or `claudeCodeHook` in the settings file, or the MCP tool `set_notifications`) turns the message off without uninstalling; the panel also shows whether the hook is installed. The hook never blocks or breaks a prompt: it always exits 0, stays quiet on any error and gives up after about 4 seconds. To stay fast it does not run ccusage on every prompt. The MCP server and the dashboard write the latest limit status to `usage-cache.json` next to the settings file after each check, and the hook reads that. If the file is older than your check interval (nothing is running), the hook refreshes it itself, and uses the old reading or says nothing if that fails.
+Not supported: **Cursor** (its `beforeSubmitPrompt` hook can only allow or block, and its `user_message` is shown only when blocking; there is no way to show a notice or add context), **Windsurf** (the docs do not say what a `pre_user_prompt` hook's output does) and **opencode** (plugins are JavaScript; there is no documented, verifiable prompt event with a message to the user).
+
+`hook install` merges into the agent's existing hooks and leaves your other hooks and settings alone, does nothing if it is already there, keeps the old file as `<file>.bak`, and refuses a file that is not valid JSON. It writes the command `npx -y aiusagemcp hook --agent <name>`, which works on Windows, macOS and Linux. `aiusagemcp hook uninstall --agent <name>` (or `--all`) removes only its own entry. Hooks written by earlier versions (`aiusagemcp hook`, Claude Code) keep working and are recognised.
+
+The **Tell me in my AI agent** switch in the Warnings panel (or `agentHook` in the settings file, formerly `claudeCodeHook`, or the MCP tool `set_notifications`) turns the message off for every agent without uninstalling; the panel shows a row per agent with whether it is installed, and `list_limits` lists the agents that have it. The hook never blocks or breaks a prompt: it always exits 0, stays quiet on any error and gives up after about 4 seconds. To stay fast it does not run ccusage on every prompt. The MCP server and the dashboard write the latest limit status to `usage-cache.json` next to the settings file after each check, and the hook reads that. If the file is older than your check interval (nothing is running), the hook refreshes it itself, and uses the old reading or says nothing if that fails.
+
+Sources for the formats: [Codex hooks](https://developers.openai.com/codex/hooks), [Gemini CLI hooks](https://geminicli.com/docs/hooks/reference/), [VS Code hooks](https://code.visualstudio.com/docs/agents/reference/hooks-reference), [GitHub Copilot hooks](https://docs.github.com/en/copilot/reference/hooks-reference).
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/racstan/aiusagemcp/main/docs/media/notification.png" alt="A Windows notification from aiusagemcp: Daily cost limit reached. You have used $59.30 today, over your limit of $50.00." width="476">
@@ -136,7 +148,7 @@ Anything else after the image name replaces the default arguments (`dashboard --
 - **Detailed usage**: cost and tokens per hour for 1 day, today, 5 or 12 hours, this week, this month or a custom span, with the cost of the period at the bottom. Hours come from Claude Code only.
 - **Sessions**: every session, sortable, with CSV export and the cost of the period in a sticky footer.
 - **Agents, Models and Projects**: cost share and a table for each.
-- **Warnings** on the Settings page: add, change and remove limits, see how much of each is used, set how often usage is checked, switch the Claude Code hook message on or off, and send a test notification.
+- **Warnings** on the Settings page: add, change and remove limits, see how much of each is used, set how often usage is checked, switch the agent hook message on or off, and send a test notification.
 - **Filters** on every page by date, agent, model and text; they live in the address, so links keep them.
 - **Light and dark themes**, a phone layout, and a terminal summary.
 
@@ -160,7 +172,7 @@ Anything else after the image name replaces the default arguments (`dashboard --
 | `aiusagemcp dashboard` | Start the web dashboard |
 | `aiusagemcp summary` | Print a summary in the terminal |
 | `aiusagemcp test-notification` | Show a test system notification |
-| `aiusagemcp hook install` / `uninstall` | Add or remove the Claude Code hook (`--project` for this folder only) |
+| `aiusagemcp hook install` / `uninstall` | Add or remove the prompt hook: `--agent claude|codex|gemini|vscode` or `--all` (`--project` for Claude Code in this folder only) |
 
 | Flag | What it does |
 | --- | --- |
@@ -175,7 +187,7 @@ Anything else after the image name replaces the default arguments (`dashboard --
 
 ## Privacy
 
-aiusagemcp runs on your computer. The MCP server talks only to the client that started it, over stdio. The dashboard listens on 127.0.0.1 only (unless you pass `--host`, as the Docker image does inside its container) and rejects requests for any other host name. It reads the local data ccusage reads from your agents' usage logs, and aiusagemcp itself uploads nothing. Limits are saved in the settings file above, and the usage cache for the Claude Code hook next to it; `aiusagemcp hook install` edits Claude Code's settings.json only when you run it; theme and animations in your browser only.
+aiusagemcp runs on your computer. The MCP server talks only to the client that started it, over stdio. The dashboard listens on 127.0.0.1 only (unless you pass `--host`, as the Docker image does inside its container) and rejects requests for any other host name. It reads the local data ccusage reads from your agents' usage logs, and aiusagemcp itself uploads nothing. Limits are saved in the settings file above, and the usage cache for the prompt hook next to it; `aiusagemcp hook install` edits your agents' user-level hook files only when you run it; theme and animations in your browser only.
 
 ## Where the data comes from
 

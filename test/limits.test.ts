@@ -15,7 +15,7 @@ const data: UsageData = { daily, sessions: [], blocks: [], hours: [] };
 // In the fixture, 2026-12-04 costs $4.20 and the week and month to that day $29.80.
 const TODAY = "2026-12-04";
 const lim = (p: Partial<Limit>): Limit => ({ id: "x", period: "day", metric: "cost", amount: 1, enabled: true, ...p });
-const settings = (limits: Limit[], notifications = true): LimitSettings => ({ notifications, checkIntervalMinutes: 5, claudeCodeHook: true, limits });
+const settings = (limits: Limit[], notifications = true): LimitSettings => ({ notifications, checkIntervalMinutes: 5, agentHook: true, limits });
 
 describe("limit status", () => {
   it("finds the period start", () => {
@@ -85,12 +85,12 @@ describe("settings", () => {
     expect(parseSettings({ notifications: "yes" })).toMatch(/notifications/);
   });
   it("reads the check interval and the Claude Code hook switch, with defaults for old files", () => {
-    expect(parseSettings({ limits: [] })).toMatchObject({ checkIntervalMinutes: 5, claudeCodeHook: true });
-    expect(parseSettings({ notifications: false })).toEqual({ notifications: false, checkIntervalMinutes: 5, claudeCodeHook: true, limits: [] });
-    expect(parseSettings({ checkIntervalMinutes: 1, claudeCodeHook: false })).toMatchObject({ checkIntervalMinutes: 1, claudeCodeHook: false });
+    expect(parseSettings({ limits: [] })).toMatchObject({ checkIntervalMinutes: 5, agentHook: true });
+    expect(parseSettings({ notifications: false })).toEqual({ notifications: false, checkIntervalMinutes: 5, agentHook: true, limits: [] });
+    expect(parseSettings({ checkIntervalMinutes: 1, agentHook: false })).toMatchObject({ checkIntervalMinutes: 1, agentHook: false });
     expect(parseSettings({ checkIntervalMinutes: 1440 })).toMatchObject({ checkIntervalMinutes: 1440 });
     for (const bad of [0, 1441, 2.5, -3, "5", NaN]) expect(parseSettings({ checkIntervalMinutes: bad })).toMatch(/checkIntervalMinutes/);
-    expect(parseSettings({ claudeCodeHook: "yes" })).toMatch(/claudeCodeHook/);
+    expect(parseSettings({ agentHook: "yes" })).toMatch(/agentHook/);
   });
   it("writes the hook message for the user", () => {
     const [m] = limitStatuses(data, settings([lim({ id: "m", period: "month", amount: 20 })]), TODAY);
@@ -120,11 +120,16 @@ describe("settings", () => {
     c.saveSettings(settings([lim({ id: "a" })]));
     expect(c.read().fired).toEqual({ a: { period: TODAY, amount: 1 } });
     // the hook's record is separate, and is kept or dropped the same way
-    c.saveHookFired({ a: { period: TODAY, amount: 1 }, gone: { period: TODAY, amount: 1 } });
+    c.saveHookFired("claude", { a: { period: TODAY, amount: 1 }, gone: { period: TODAY, amount: 1 } });
+    c.saveHookFired("codex", { a: { period: TODAY, amount: 2 } });
     c.saveSettings(settings([lim({ id: "a" })]));
-    expect(c.read().hookFired).toEqual({ a: { period: TODAY, amount: 1 } });
+    expect(c.read().hookFired).toEqual({ claude: { a: { period: TODAY, amount: 1 } }, codex: { a: { period: TODAY, amount: 2 } } });
     expect(c.read().fired).toEqual({ a: { period: TODAY, amount: 1 } });
-    expect(JSON.parse(readFileSync(c.path, "utf8"))).toMatchObject({ notifications: true, checkIntervalMinutes: 5, claudeCodeHook: true });
+    expect(JSON.parse(readFileSync(c.path, "utf8"))).toMatchObject({ notifications: true, checkIntervalMinutes: 5, agentHook: true });
+    // the old flat record (before other agents) is claude's; the old key claudeCodeHook is still read
+    writeFileSync(c.path, JSON.stringify({ claudeCodeHook: false, limits: [], hookFired: { a: { period: TODAY, amount: 1 } } }));
+    expect(c.read().hookFired).toEqual({ claude: { a: { period: TODAY, amount: 1 } } });
+    expect(c.read().settings.agentHook).toBe(false);
     writeFileSync(c.path, "{not json");
     expect(c.read().settings.limits).toEqual([]);
   });
