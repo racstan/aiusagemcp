@@ -69,4 +69,5 @@ export const AGENTS: Record<AgentId, AgentDef> = {
 };
 
 /** What the user types to put the hook in (and what the dashboard shows). */
-export const installCommandFor = (id: AgentId): string => `npx -y aiusagewebmcp hook install --agent ${id}`;
+/** After `npm install -g aiusagewebmcp` (the hook then starts fast; through npx every prompt waits a few seconds). */
+export const installCommandFor = (id: AgentId): string => `aiusagewebmcp hook install --agent ${id}`;

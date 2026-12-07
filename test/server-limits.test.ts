@@ -56,10 +56,10 @@ describe("/api/limits", () => {
   it("lists the agents and whether each has the hook", async () => {
     const get = async () => ((await (await fetch(`${base}/api/limits`)).json()) as { agents: { id: string; name: string; installed: boolean; installCommand: string }[] }).agents;
     expect(await get()).toEqual([
-      { id: "claude", name: "Claude Code", installed: false, installCommand: "npx -y aiusagewebmcp hook install --agent claude" },
-      { id: "codex", name: "Codex CLI", installed: false, installCommand: "npx -y aiusagewebmcp hook install --agent codex" },
-      { id: "gemini", name: "Gemini CLI", installed: false, installCommand: "npx -y aiusagewebmcp hook install --agent gemini" },
-      { id: "vscode", name: "VS Code (Copilot agent)", installed: false, installCommand: "npx -y aiusagewebmcp hook install --agent vscode" },
+      { id: "claude", name: "Claude Code", installed: false, installCommand: "aiusagewebmcp hook install --agent claude" },
+      { id: "codex", name: "Codex CLI", installed: false, installCommand: "aiusagewebmcp hook install --agent codex" },
+      { id: "gemini", name: "Gemini CLI", installed: false, installCommand: "aiusagewebmcp hook install --agent gemini" },
+      { id: "vscode", name: "VS Code (Copilot agent)", installed: false, installCommand: "aiusagewebmcp hook install --agent vscode" },
     ]);
     installHook(claudeSettings);
     installHook(join(claudeDir, "codex-hooks.json"), "codex");

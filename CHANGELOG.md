@@ -2,6 +2,12 @@
 
 All notable changes to aiusagemcp.
 
+## 0.1.1 · A faster hook
+
+- **The prompt hook starts in under a second** when aiusagewebmcp is installed globally (`npm install -g aiusagewebmcp`): `hook install` then writes `aiusagewebmcp hook --agent <name>`. Through npx, which checks npm on every prompt, each prompt waited 3 to 5 seconds; `hook install` still falls back to npx without a global install, and says so.
+- Running `hook install` again replaces an older form of the entry (such as the npx one) instead of adding a second.
+- The dashboard's Warnings panel gives the global install and then the install command.
+
 ## 0.1.0 · First release
 
 The npm and PyPI package is **aiusagewebmcp** (npm refuses aiusagemcp as too close to another package); the commands are `aiusagemcp` and `aiusagewebmcp`.

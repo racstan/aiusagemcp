@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +6,7 @@ import { normalizeUsage } from "../src/data/normalize.js";
 import { createStore } from "../src/data/store.js";
 import type { UsageData } from "../src/data/types.js";
 import { type Refresh, runHook } from "../src/hook.js";
-import { HOOK_COMMAND, claudeSettingsPath, installHook, isHookInstalled, uninstallHook } from "../src/hookInstall.js";
+import { HOOK_COMMAND, claudeSettingsPath, hasGlobalCommand, hookCommand, installHook, isHookInstalled, uninstallHook } from "../src/hookInstall.js";
 import { createCacheStore, createConfigStore } from "../src/limits/config.js";
 import { type Limit, limitStatuses } from "../src/limits/limits.js";
 import { fakeRunner, fixture } from "./helpers.js";
@@ -133,7 +133,7 @@ describe("installing the hook", () => {
   it("creates the file when there is none", () => {
     const p = join(tmp(), "claude", "settings.json");
     expect(isHookInstalled(p)).toBe(false);
-    expect(installHook(p)).toMatchObject({ ok: true, changed: true });
+    expect(installHook(p, "claude", "npx -y aiusagewebmcp hook --agent claude")).toMatchObject({ ok: true, changed: true });
     expect(read(p).hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "command", command: "npx -y aiusagewebmcp hook --agent claude", timeout: 20 }] }]);
     expect(isHookInstalled(p)).toBe(true);
   });
@@ -156,10 +156,10 @@ describe("installing the hook", () => {
     const once = readFileSync(p, "utf8");
     expect(installHook(p)).toMatchObject({ ok: true, changed: false });
     expect(readFileSync(p, "utf8")).toBe(once);
-    // also when the entry was added by hand with another spelling
+    // an entry with another spelling (by hand, or an older version) is replaced by the current command, never doubled
     writeFileSync(p, JSON.stringify({ hooks: { UserPromptSubmit: [entry("aiusagemcp hook")] } }));
-    expect(installHook(p).changed).toBe(false);
-    expect(read(p).hooks.UserPromptSubmit).toHaveLength(1);
+    expect(installHook(p, "claude", "aiusagewebmcp hook --agent claude").changed).toBe(true);
+    expect(read(p).hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "command", command: "aiusagewebmcp hook --agent claude", timeout: 20 }] }]);
   });
   it("uninstall removes only its own entry", () => {
     const p = join(tmp(), "settings.json");
@@ -219,5 +219,28 @@ describe("check interval", () => {
     stop();
     await vi.advanceTimersByTimeAsync(60 * 60_000);
     expect(refreshes()).toBe(3);
+  });
+});
+
+describe("the hook command", () => {
+  const read = (p: string) => JSON.parse(readFileSync(p, "utf8"));
+  it("uses the installed command when aiusagewebmcp is on PATH, but not npx's own cache folder", () => {
+    const bin = join(tmp(), "bin");
+    const npxBin = join(tmp(), "_npx", "abc", "node_modules", ".bin");
+    for (const d of [bin, npxBin]) { mkdirSync(d, { recursive: true }); writeFileSync(join(d, "aiusagewebmcp"), ""); }
+    expect(hasGlobalCommand({ PATH: bin }, "linux")).toBe(true);
+    expect(hasGlobalCommand({ PATH: npxBin }, "linux")).toBe(false);
+    expect(hasGlobalCommand({ PATH: "" }, "linux")).toBe(false);
+    expect(hookCommand("codex", true)).toBe("aiusagewebmcp hook --agent codex");
+    expect(hookCommand("codex", false)).toBe("npx -y aiusagewebmcp hook --agent codex");
+  });
+  it("says npx is slow, and replaces the npx entry with the installed command later", () => {
+    const p = join(tmp(), "claude", "settings.json");
+    expect(installHook(p, "claude", "npx -y aiusagewebmcp hook --agent claude").message).toContain("npm install -g aiusagewebmcp");
+    const r = installHook(p, "claude", "aiusagewebmcp hook --agent claude");
+    expect(r).toMatchObject({ ok: true, changed: true });
+    expect(r.message).not.toContain("npm install -g");
+    expect(read(p).hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "command", command: "aiusagewebmcp hook --agent claude", timeout: 20 }] }]);
+    expect(installHook(p, "claude", "aiusagewebmcp hook --agent claude")).toMatchObject({ ok: true, changed: false });
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "aiusagewebmcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "mcpName": "io.github.racstan/aiusagemcp",
   "description": "MCP server, web dashboard and terminal summary of your AI coding agent usage and cost (built on ccusage), with limits that warn you by system notification.",
   "author": "Rachit Asthana",

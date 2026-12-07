@@ -72,7 +72,7 @@ describe("once per period per agent", () => {
 
 describe.each(AGENT_IDS)("install for %s", (agent) => {
   const file = () => join(tmp(), "cfg", "f.json");
-  const cmd = hookCommand(agent);
+  const cmd = hookCommand(agent, false);
   const event = agent === "gemini" ? "BeforeAgent" : "UserPromptSubmit";
   const ours = (p: string): unknown[] => {
     const list = read(p).hooks[event] as unknown[];
@@ -80,7 +80,7 @@ describe.each(AGENT_IDS)("install for %s", (agent) => {
   };
   it("writes the documented shape and the --agent command", () => {
     const p = file();
-    expect(installHook(p, agent)).toMatchObject({ ok: true, changed: true });
+    expect(installHook(p, agent, cmd)).toMatchObject({ ok: true, changed: true });
     expect(cmd).toBe(`npx -y aiusagewebmcp hook --agent ${agent}`);
     expect(ours(p)).toEqual([expect.objectContaining({ type: "command", command: cmd })]);
     if (agent === "gemini") expect(read(p).hooks.BeforeAgent[0]).toMatchObject({ matcher: "*", hooks: [{ name: "aiusagemcp", timeout: 20000 }] });

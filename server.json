@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://github.com/racstan/aiusagemcp#readme",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "aiusagewebmcp",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "transport": {
         "type": "stdio"
       },
@@ -47,7 +47,7 @@
     {
       "registryType": "pypi",
       "identifier": "aiusagewebmcp",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "transport": {
         "type": "stdio"
       },

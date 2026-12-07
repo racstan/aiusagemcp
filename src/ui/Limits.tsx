@@ -125,7 +125,7 @@ export function LimitsPanel() {
         <p key={a.id} className="s limit-hook" role="status" data-agent={a.id}>
           {a.installed
             ? <>{a.name}: the hook is installed.</>
-            : <>{a.name}: not installed yet. Run <code>{a.installCommand}</code> in a terminal to add it.</>}
+            : <>{a.name}: not installed yet. Run <code>npm install -g aiusagewebmcp</code>, then <code>{a.installCommand}</code>, in a terminal to add it.</>}
         </p>
       ))}
       <label className="limit-interval">

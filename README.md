@@ -80,9 +80,12 @@ aiusagemcp: you have used $59.30 today, over your daily limit of $50.00.
 and, where the agent has a field for it, the model is told too, so it knows. It is once per limit per period and per agent, like the notification, and these are tracked separately (you get all of them). Install it for the agents you use:
 
 ```sh
-npx -y aiusagewebmcp hook install --agent claude    # or codex, gemini, vscode
-npx -y aiusagewebmcp hook install --all             # every supported agent whose config folder exists
+npm install -g aiusagewebmcp                     # once: the hook then starts in under a second
+aiusagewebmcp hook install --agent claude        # or codex, gemini, vscode
+aiusagewebmcp hook install --all                 # every supported agent whose config folder exists
 ```
+
+Without the global install, `npx -y aiusagewebmcp hook install` works too, but then the hook runs through npx, which checks npm on every prompt and makes each one wait a few seconds. Install globally later and run `hook install` again to switch.
 
 | Agent (`--agent`) | Event | File written | What you see | Limitations |
 | --- | --- | --- | --- | --- |
@@ -93,7 +96,7 @@ npx -y aiusagewebmcp hook install --all             # every supported agent whos
 
 Not supported: **Cursor** (its `beforeSubmitPrompt` hook can only allow or block, and its `user_message` is shown only when blocking; there is no way to show a notice or add context), **Windsurf** (the docs do not say what a `pre_user_prompt` hook's output does) and **opencode** (plugins are JavaScript; there is no documented, verifiable prompt event with a message to the user).
 
-`hook install` merges into the agent's existing hooks and leaves your other hooks and settings alone, does nothing if it is already there, keeps the old file as `<file>.bak`, and refuses a file that is not valid JSON. It writes the command `npx -y aiusagewebmcp hook --agent <name>`, which works on Windows, macOS and Linux. `aiusagemcp hook uninstall --agent <name>` (or `--all`) removes only its own entry. Hooks written by earlier versions (`aiusagemcp hook`, Claude Code) keep working and are recognised.
+`hook install` merges into the agent's existing hooks and leaves your other hooks and settings alone, does nothing if it is already there (and replaces an older form of its own entry, such as the npx one), keeps the old file as `<file>.bak`, and refuses a file that is not valid JSON. It writes `aiusagewebmcp hook --agent <name>` when aiusagewebmcp is installed globally, and `npx -y aiusagewebmcp hook --agent <name>` otherwise; both work on Windows, macOS and Linux. `aiusagemcp hook uninstall --agent <name>` (or `--all`) removes only its own entry. Hooks written by earlier versions (`aiusagemcp hook`, Claude Code) keep working and are recognised.
 
 The **Tell me in my AI agent** switch in the Warnings panel (or `agentHook` in the settings file, formerly `claudeCodeHook`, or the MCP tool `set_notifications`) turns the message off for every agent without uninstalling; the panel shows a row per agent with whether it is installed, and `list_limits` lists the agents that have it. The hook never blocks or breaks a prompt: it always exits 0, stays quiet on any error and gives up after about 4 seconds. To stay fast it does not run ccusage on every prompt. The MCP server and the dashboard write the latest limit status to `usage-cache.json` next to the settings file after each check, and the hook reads that. If the file is older than your check interval (nothing is running), the hook refreshes it itself, and uses the old reading or says nothing if that fails.
 
