@@ -2,7 +2,7 @@
 
 aiusagemcp is written in TypeScript. This package carries the same built program that is on
 npm (in app/) and runs it with the Node that the nodejs-wheel-binaries package installs, so nobody
-needs Node installed for `uvx aiusagemcp` or `pip install aiusagemcp` to work. Every
+needs Node installed for `uvx aiusagewebmcp` or `pip install aiusagewebmcp` to work. Every
 argument is passed through: `aiusagemcp mcp`, `dashboard`, `summary` and the flags work as with npm.
 """
 

@@ -45,7 +45,7 @@ Anything after the image name replaces the default arguments (`dashboard --host 
   `docker run --rm -v "$HOME/.claude:/home/node/.claude:ro" rachitasthana/aiusagemcp summary`
 - **MCP server (stdio):**
   `docker run -i --rm -v "$HOME/.claude:/home/node/.claude:ro" rachitasthana/aiusagemcp mcp` (limits work, but a container cannot show system notifications)
-- **Without Docker:** `npx aiusagemcp` (MCP server) or `npx aiusagemcp dashboard`
+- **Without Docker:** `npx aiusagewebmcp` (MCP server) or `npx aiusagewebmcp dashboard`
 
 ## Tags
 

@@ -24,12 +24,12 @@ Add it to your MCP client (Claude Code, Claude Desktop, Cursor, VS Code and othe
 ```json
 {
   "mcpServers": {
-    "aiusagemcp": { "command": "npx", "args": ["-y", "aiusagemcp"] }
+    "aiusagemcp": { "command": "npx", "args": ["-y", "aiusagewebmcp"] }
   }
 }
 ```
 
-In Claude Code: `claude mcp add aiusagemcp -- npx -y aiusagemcp`. Then ask your agent things like "what have I spent this week?" or "warn me when I pass $50 a day".
+In Claude Code: `claude mcp add aiusagemcp -- npx -y aiusagewebmcp`. Then ask your agent things like "what have I spent this week?" or "warn me when I pass $50 a day".
 
 | Tool | What it does |
 | --- | --- |
@@ -44,18 +44,18 @@ In Claude Code: `claude mcp add aiusagemcp -- npx -y aiusagemcp`. Then ask your 
 ### The dashboard
 
 ```sh
-npx aiusagemcp dashboard
+npx aiusagewebmcp dashboard
 ```
 
 Starts the dashboard on http://127.0.0.1:4848 (the next port is tried when it is busy) and opens your browser. The first load takes a few seconds while your usage logs are read. Limits are on its Settings page, under **Warnings**.
 
 ```sh
-npx aiusagemcp summary
+npx aiusagewebmcp summary
 ```
 
 Prints coloured tables in the terminal. Add `--json` for the raw data; `NO_COLOR` is respected.
 
-Install it once with `npm install -g aiusagemcp`, then run `aiusagemcp dashboard` and `aiusagemcp summary` from any folder. With no command, `aiusagemcp` runs the MCP server.
+Install it once with `npm install -g aiusagewebmcp`, then run `aiusagemcp dashboard` and `aiusagemcp summary` from any folder. With no command, `aiusagemcp` runs the MCP server.
 
 ## Limits and notifications
 
@@ -80,8 +80,8 @@ aiusagemcp: you have used $59.30 today, over your daily limit of $50.00.
 and, where the agent has a field for it, the model is told too, so it knows. It is once per limit per period and per agent, like the notification, and these are tracked separately (you get all of them). Install it for the agents you use:
 
 ```sh
-npx -y aiusagemcp hook install --agent claude    # or codex, gemini, vscode
-npx -y aiusagemcp hook install --all             # every supported agent whose config folder exists
+npx -y aiusagewebmcp hook install --agent claude    # or codex, gemini, vscode
+npx -y aiusagewebmcp hook install --all             # every supported agent whose config folder exists
 ```
 
 | Agent (`--agent`) | Event | File written | What you see | Limitations |
@@ -93,7 +93,7 @@ npx -y aiusagemcp hook install --all             # every supported agent whose c
 
 Not supported: **Cursor** (its `beforeSubmitPrompt` hook can only allow or block, and its `user_message` is shown only when blocking; there is no way to show a notice or add context), **Windsurf** (the docs do not say what a `pre_user_prompt` hook's output does) and **opencode** (plugins are JavaScript; there is no documented, verifiable prompt event with a message to the user).
 
-`hook install` merges into the agent's existing hooks and leaves your other hooks and settings alone, does nothing if it is already there, keeps the old file as `<file>.bak`, and refuses a file that is not valid JSON. It writes the command `npx -y aiusagemcp hook --agent <name>`, which works on Windows, macOS and Linux. `aiusagemcp hook uninstall --agent <name>` (or `--all`) removes only its own entry. Hooks written by earlier versions (`aiusagemcp hook`, Claude Code) keep working and are recognised.
+`hook install` merges into the agent's existing hooks and leaves your other hooks and settings alone, does nothing if it is already there, keeps the old file as `<file>.bak`, and refuses a file that is not valid JSON. It writes the command `npx -y aiusagewebmcp hook --agent <name>`, which works on Windows, macOS and Linux. `aiusagemcp hook uninstall --agent <name>` (or `--all`) removes only its own entry. Hooks written by earlier versions (`aiusagemcp hook`, Claude Code) keep working and are recognised.
 
 The **Tell me in my AI agent** switch in the Warnings panel (or `agentHook` in the settings file, formerly `claudeCodeHook`, or the MCP tool `set_notifications`) turns the message off for every agent without uninstalling; the panel shows a row per agent with whether it is installed, and `list_limits` lists the agents that have it. The hook never blocks or breaks a prompt: it always exits 0, stays quiet on any error and gives up after about 4 seconds. To stay fast it does not run ccusage on every prompt. The MCP server and the dashboard write the latest limit status to `usage-cache.json` next to the settings file after each check, and the hook reads that. If the file is older than your check interval (nothing is running), the hook refreshes it itself, and uses the old reading or says nothing if that fails.
 
@@ -108,12 +108,12 @@ Sources for the formats: [Codex hooks](https://developers.openai.com/codex/hooks
 ### With Python
 
 ```sh
-uvx aiusagemcp dashboard
+uvx aiusagewebmcp dashboard
 ```
 
-or `pipx install aiusagemcp`. The Python package brings its own Node.js, so you do not need Node installed. As an MCP server: `{ "command": "uvx", "args": ["aiusagemcp", "mcp"] }`.
+or `pipx install aiusagewebmcp`. The Python package brings its own Node.js, so you do not need Node installed. As an MCP server: `{ "command": "uvx", "args": ["aiusagemcp", "mcp"] }`.
 
-No usage logs yet, or want to look around first? `npx aiusagemcp dashboard --demo` shows made-up sample data.
+No usage logs yet, or want to look around first? `npx aiusagewebmcp dashboard --demo` shows made-up sample data.
 
 ### With Docker
 

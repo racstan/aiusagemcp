@@ -128,7 +128,7 @@ try {
     .bar{height:36px;background:#221f2e;display:flex;align-items:center;gap:8px;padding:0 14px;color:#9a97a8;font:13px "Segoe UI",sans-serif}
     .dot{width:12px;height:12px;border-radius:50%;background:#ff5f57}.dot:nth-child(2){background:#febc2e}.dot:nth-child(3){background:#28c840}
     pre{margin:0;padding:16px 22px 20px;font:15px/1.5 "Cascadia Mono",Consolas,monospace;color:#d7dae0}
-  </style><div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:8px">aiusagemcp summary</span></div><pre><span style="color:#7ee0a6">$</span> <b style="color:#fff">npx aiusagemcp summary --demo</b>\n${html}</pre></div>`;
+  </style><div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:8px">aiusagemcp summary</span></div><pre><span style="color:#7ee0a6">$</span> <b style="color:#fff">npx aiusagewebmcp summary --demo</b>\n${html}</pre></div>`;
   await page.size(900, Math.max(520, lines * 23 + 160), false, 2);
   await page.navigate("about:blank");
   await sleep(200);

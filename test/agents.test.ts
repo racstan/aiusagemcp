@@ -81,7 +81,7 @@ describe.each(AGENT_IDS)("install for %s", (agent) => {
   it("writes the documented shape and the --agent command", () => {
     const p = file();
     expect(installHook(p, agent)).toMatchObject({ ok: true, changed: true });
-    expect(cmd).toBe(`npx -y aiusagemcp hook --agent ${agent}`);
+    expect(cmd).toBe(`npx -y aiusagewebmcp hook --agent ${agent}`);
     expect(ours(p)).toEqual([expect.objectContaining({ type: "command", command: cmd })]);
     if (agent === "gemini") expect(read(p).hooks.BeforeAgent[0]).toMatchObject({ matcher: "*", hooks: [{ name: "aiusagemcp", timeout: 20000 }] });
     if (agent === "vscode") expect(read(p).version).toBe(1);

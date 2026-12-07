@@ -2,7 +2,7 @@
 # Build: docker buildx build --build-arg VERSION=0.1.0 -t rachitasthana/aiusagemcp:0.1.0 .
 FROM node:22-bookworm-slim
 ARG VERSION=latest
-RUN npm install -g aiusagemcp@${VERSION} && npm cache clean --force
+RUN npm install -g aiusagewebmcp@${VERSION} && npm cache clean --force
 LABEL org.opencontainers.image.title="aiusagemcp" \
       org.opencontainers.image.description="MCP server and local dashboard of what your AI coding agents cost, from ccusage." \
       io.modelcontextprotocol.server.name="io.github.racstan/aiusagemcp" \

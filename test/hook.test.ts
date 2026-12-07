@@ -134,7 +134,7 @@ describe("installing the hook", () => {
     const p = join(tmp(), "claude", "settings.json");
     expect(isHookInstalled(p)).toBe(false);
     expect(installHook(p)).toMatchObject({ ok: true, changed: true });
-    expect(read(p).hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "command", command: "npx -y aiusagemcp hook --agent claude", timeout: 20 }] }]);
+    expect(read(p).hooks.UserPromptSubmit).toEqual([{ hooks: [{ type: "command", command: "npx -y aiusagewebmcp hook --agent claude", timeout: 20 }] }]);
     expect(isHookInstalled(p)).toBe(true);
   });
   it("merges into existing hooks and settings without touching them, and keeps a .bak", () => {

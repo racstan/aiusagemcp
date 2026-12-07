@@ -6,9 +6,9 @@ import { dirname, join } from "node:path";
 import { AGENTS, AGENT_IDS, type AgentDef, type AgentId, type PathOpts, installCommandFor } from "./agents.js";
 
 /** npx works the same in cmd, PowerShell, bash and zsh. */
-export const hookCommand = (agent: AgentId): string => `npx -y aiusagemcp hook --agent ${agent}`;
+export const hookCommand = (agent: AgentId): string => `npx -y aiusagewebmcp hook --agent ${agent}`;
 /** What was written before other agents were supported (Claude Code only); still recognised as ours. */
-export const HOOK_COMMAND = "npx -y aiusagemcp hook";
+export const HOOK_COMMAND = "npx -y aiusagewebmcp hook";
 
 /** Claude Code's user settings (CLAUDE_CONFIG_DIR moves its folder), or the project's with `project`. */
 export function claudeSettingsPath(opts: { project?: boolean; env?: NodeJS.ProcessEnv; home?: string; cwd?: string } = {}): string {
@@ -25,8 +25,8 @@ export const detectAgents = (opts: PathOpts = {}): AgentId[] => AGENT_IDS.filter
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** Our entry: any command that runs `aiusagemcp hook` (via npx, a global install or a pinned version), with or without --agent. */
-export const isOurCommand = (c: unknown): boolean => typeof c === "string" && /(^|[\s/\\])aiusagemcp(@\S+)?\s+hook(\s+--agent[\s=]\w+)?\s*$/.test(c.trim());
+/** Our entry: any command that runs `aiusagemcp hook` or `aiusagewebmcp hook` (via npx, a global install or a pinned version), with or without --agent. */
+export const isOurCommand = (c: unknown): boolean => typeof c === "string" && /(^|[\s/\\])aiusage(?:web)?mcp(@\S+)?\s+hook(\s+--agent[\s=]\w+)?\s*$/.test(c.trim());
 
 const isOurHook = (h: unknown): boolean => isObj(h) && isOurCommand(h.command);
 

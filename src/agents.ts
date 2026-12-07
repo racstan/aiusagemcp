@@ -69,4 +69,4 @@ export const AGENTS: Record<AgentId, AgentDef> = {
 };
 
 /** What the user types to put the hook in (and what the dashboard shows). */
-export const installCommandFor = (id: AgentId): string => `npx -y aiusagemcp hook install --agent ${id}`;
+export const installCommandFor = (id: AgentId): string => `npx -y aiusagewebmcp hook install --agent ${id}`;

@@ -1,5 +1,5 @@
 # The Python package of aiusagemcp: the same MCP server and dashboard as on npm, run with Node from the
-# nodejs-wheel-binaries package, so `uvx aiusagemcp` works with no Node installed.
+# nodejs-wheel-binaries package, so `uvx aiusagewebmcp` works with no Node installed.
 # Build it with `npm run build:python` from the repository's folder, never from here directly:
 # that script puts the built dashboard in src/aiusagemcp/app and writes the version.
 [build-system]
@@ -7,7 +7,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "aiusagemcp"
+name = "aiusagewebmcp"
 dynamic = ["version"]
 description = "MCP server, web dashboard and terminal summary of what your AI coding agents cost (Claude Code, Codex, Gemini CLI and more), built on ccusage, with limits that warn you by system notification."
 readme = "README.md"
@@ -34,6 +34,11 @@ Changelog = "https://github.com/racstan/aiusagemcp/blob/main/CHANGELOG.md"
 
 [project.scripts]
 aiusagemcp = "aiusagemcp:main"
+aiusagewebmcp = "aiusagemcp:main"
+
+[tool.hatch.build.targets.wheel]
+# the distribution is aiusagewebmcp (npm and PyPI refuse aiusagemcp as too close to ai-usage-mcp); the module keeps its name
+packages = ["src/aiusagemcp"]
 
 [tool.hatch.version]
 path = "src/aiusagemcp/_version.py"

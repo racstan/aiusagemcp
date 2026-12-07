@@ -13,7 +13,7 @@ Please don't report security problems in public issues. Everything else (bugs, s
 
 ## Supported versions
 
-Fixes go into the latest release. Update with `npm install -g aiusagemcp@latest`, or use `npx aiusagemcp@latest`.
+Fixes go into the latest release. Update with `npm install -g aiusagewebmcp@latest`, or use `npx aiusagewebmcp@latest`.
 
 ## What aiusagemcp does with your data
 

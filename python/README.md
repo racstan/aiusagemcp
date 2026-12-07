@@ -7,17 +7,17 @@ This is the Python package of [aiusagemcp](https://github.com/racstan/aiusagemcp
 Add it to your MCP client as a stdio server:
 
 ```json
-{ "mcpServers": { "aiusagemcp": { "command": "uvx", "args": ["aiusagemcp", "mcp"] } } }
+{ "mcpServers": { "aiusagemcp": { "command": "uvx", "args": ["aiusagewebmcp", "mcp"] } } }
 ```
 
 Or use the dashboard and the terminal summary:
 
 ```sh
-uvx aiusagemcp dashboard
-uvx aiusagemcp summary
+uvx aiusagewebmcp dashboard
+uvx aiusagewebmcp summary
 ```
 
-Try it with made-up sample data: `uvx aiusagemcp dashboard --demo`.
+Try it with made-up sample data: `uvx aiusagewebmcp dashboard --demo`.
 
 It runs on your computer and uploads nothing. See the [full README](https://github.com/racstan/aiusagemcp#readme) for the tools, options, privacy and screenshots.
 

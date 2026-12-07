@@ -1,7 +1,7 @@
 # Publishing a GitHub release (tag vX.Y.Z) publishes that version to npm, PyPI and Docker Hub, then the
 # entry in the official MCP Registry (io.github.racstan/aiusagemcp, signed in through GitHub).
 # npm: Trusted Publishing (no token; npm trusts this workflow file and adds provenance).
-# PyPI: Trusted Publishing (no token; pypi.org trusts this workflow file for the project aiusagemcp).
+# PyPI: Trusted Publishing (no token; pypi.org trusts this workflow file for the project aiusagewebmcp).
 # Docker Hub: variable DOCKERHUB_USERNAME and secret DOCKERHUB_TOKEN (Read & Write).
 # Either step is skipped when that version is already published, so a re-run is safe.
 name: Release
@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PACKAGE: aiusagemcp
+  PACKAGE: aiusagewebmcp
   IMAGE: rachitasthana/aiusagemcp
 
 jobs:
@@ -104,7 +104,7 @@ jobs:
         env:
           VERSION: ${{ needs.npm.outputs.version }}
         run: |
-          if [ "$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/aiusagemcp/$VERSION/json")" = "200" ]; then
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/aiusagewebmcp/$VERSION/json")" = "200" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "aiusagemcp $VERSION is already on PyPI: skipping PyPI."
           fi
@@ -128,7 +128,7 @@ jobs:
       - name: PyPI was skipped
         if: steps.publish.outcome == 'failure'
         run: |
-          echo "::warning::Publishing to PyPI failed. If this is the first release, add a pending publisher on pypi.org (project aiusagemcp, owner racstan, repository aiusagemcp, workflow release.yml) and re-run this workflow."
+          echo "::warning::Publishing to PyPI failed. If this is the first release, add a pending publisher on pypi.org (project aiusagewebmcp, owner racstan, repository aiusagemcp, workflow release.yml) and re-run this workflow."
 
   docker:
     name: Docker Hub
