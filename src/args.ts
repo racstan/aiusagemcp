@@ -1,6 +1,10 @@
-// Command-line parsing (no library): `aiusagemcp [mcp|dashboard|summary|test-notification] [flags]`.
+// Command-line parsing (no library): `aiusagemcp [mcp|dashboard|summary|test-notification|hook] [flags]`.
 export interface CliOptions {
-  command: "mcp" | "dashboard" | "summary" | "test-notification" | "help" | "version";
+  command: "mcp" | "dashboard" | "summary" | "test-notification" | "hook" | "help" | "version";
+  /** `hook` alone is what Claude Code runs; `hook install` and `hook uninstall` edit Claude Code's settings. */
+  hookAction: "run" | "install" | "uninstall";
+  /** (hook install/uninstall) use ./.claude/settings.json instead of your user settings */
+  project: boolean;
   port: number | undefined;
   /** Address to listen on; 127.0.0.1 unless --host is given (0.0.0.0 inside Docker). */
   host: string;
@@ -16,7 +20,7 @@ export interface CliOptions {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function parseArgs(argv: string[]): CliOptions {
-  const o: CliOptions = { command: "mcp", port: undefined, host: "127.0.0.1", open: true, offline: false, since: undefined, json: false, demo: false, error: undefined };
+  const o: CliOptions = { command: "mcp", hookAction: "run", project: false, port: undefined, host: "127.0.0.1", open: true, offline: false, since: undefined, json: false, demo: false, error: undefined };
   const args = [...argv];
   let sawCommand = false;
   while (args.length > 0) {
@@ -30,6 +34,7 @@ export function parseArgs(argv: string[]): CliOptions {
       case "--offline": o.offline = true; break;
       case "--json": o.json = true; break;
       case "--demo": o.demo = true; break;
+      case "--project": o.project = true; break;
       case "--port": {
         const v = value();
         const n = Number(v);
@@ -49,7 +54,11 @@ export function parseArgs(argv: string[]): CliOptions {
         else o.since = v;
         break;
       }
-      case "mcp": case "dashboard": case "summary": case "test-notification":
+      case "install": case "uninstall":
+        if (o.command === "hook" && o.hookAction === "run") o.hookAction = flag;
+        else o.error ??= `Unknown command "${a}"`;
+        break;
+      case "mcp": case "dashboard": case "summary": case "test-notification": case "hook":
         if (sawCommand) o.error ??= `Unexpected extra command "${a}"`;
         else if (o.command !== "help" && o.command !== "version") o.command = flag;
         sawCommand = true;
@@ -69,6 +78,9 @@ Usage:
   aiusagemcp dashboard [flags]         Start the dashboard on http://127.0.0.1:4848 and open it
   aiusagemcp summary [flags]           Print a summary in the terminal
   aiusagemcp test-notification         Show a test system notification
+  aiusagemcp hook install [--project]  Tell you (and Claude) in Claude Code when a limit is over
+  aiusagemcp hook uninstall [--project] Remove that hook again
+  aiusagemcp hook                      What Claude Code runs as the hook; not for typing yourself
 
 Flags:
   --port <n>          Dashboard port (default 4848; the next ports are tried when busy)
@@ -77,11 +89,12 @@ Flags:
                       The page still only answers to localhost and 127.0.0.1.
   --offline           Use ccusage's cached pricing instead of fetching it
   --since YYYY-MM-DD  Only read usage from this day on
+  --project           (hook install/uninstall) Use ./.claude/settings.json instead of ~/.claude/settings.json
   --json              (summary) Print the normalised data as JSON
   --demo              Show made-up sample data (for screenshots and trying it out)
   -h, --help          Show this help
   -v, --version       Show the version
 
-Limits and notification settings are kept in settings.json in your config folder
-(set AIUSAGEMCP_CONFIG_DIR to use another folder).
+Limits, notification settings, the check interval (minutes) and the Claude Code hook switch are kept in
+settings.json in your config folder (set AIUSAGEMCP_CONFIG_DIR to use another folder).
 `;

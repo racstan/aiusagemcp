@@ -15,6 +15,8 @@ export interface StoreOptions {
 }
 
 export const BACKGROUND_REFRESH_MS = 5 * 60_000;
+/** How often the background timer looks at whether the interval has passed. */
+const BACKGROUND_TICK_MS = 15_000;
 
 /** ccusage wants YYYYMMDD. */
 const compactDate = (s: string): string => s.replace(/-/g, "");
@@ -32,8 +34,8 @@ export function ccusageArgs(opts: Pick<StoreOptions, "offline" | "since">): { us
 export interface UsageStore {
   get(): UsageResponse;
   refresh(): Promise<UsageResponse>;
-  /** Refresh every `ms` (default 5 minutes) until stopped. */
-  startBackground(ms?: number): () => void;
+  /** Refresh every `ms` (default 5 minutes; a function is asked each time, so the interval can change) until stopped. */
+  startBackground(ms?: number | (() => number)): () => void;
 }
 
 export function createStore(opts: StoreOptions): UsageStore {
@@ -89,8 +91,15 @@ export function createStore(opts: StoreOptions): UsageStore {
     return inflight;
   };
 
-  const startBackground = (ms = BACKGROUND_REFRESH_MS): (() => void) => {
-    const t = setInterval(() => void refresh(), ms);
+  const startBackground = (ms: number | (() => number) = BACKGROUND_REFRESH_MS): (() => void) => {
+    const interval = () => (typeof ms === "function" ? ms() : ms);
+    // Wake often and compare with the interval as it is now, so a change (even from a day to a minute) applies at once.
+    let last = Date.now();
+    const t = setInterval(() => {
+      if (Date.now() - last < interval()) return;
+      last = Date.now();
+      void refresh();
+    }, Math.min(BACKGROUND_TICK_MS, interval()));
     t.unref();
     return () => clearInterval(t);
   };

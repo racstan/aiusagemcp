@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { normalizeUsage } from "../src/data/normalize.js";
 import type { UsageData } from "../src/data/types.js";
-import { configDir, createConfigStore } from "../src/limits/config.js";
-import { type Limit, type LimitSettings, limitStatuses, limitsToNotify, newLimitId, notificationText, parseSettings, periodStart } from "../src/limits/limits.js";
+import { configDir, createCacheStore, createConfigStore } from "../src/limits/config.js";
+import { DEFAULT_SETTINGS, type Limit, type LimitSettings, hookText, limitStatuses, limitsToNotify, newLimitId, notificationText, parseSettings, periodStart } from "../src/limits/limits.js";
 import { createLimitMonitor } from "../src/limits/monitor.js";
 import { notificationOptions } from "../src/limits/notify.js";
 import { fixture } from "./helpers.js";
@@ -15,7 +15,7 @@ const data: UsageData = { daily, sessions: [], blocks: [], hours: [] };
 // In the fixture, 2026-12-04 costs $4.20 and the week and month to that day $29.80.
 const TODAY = "2026-12-04";
 const lim = (p: Partial<Limit>): Limit => ({ id: "x", period: "day", metric: "cost", amount: 1, enabled: true, ...p });
-const settings = (limits: Limit[], notifications = true): LimitSettings => ({ notifications, limits });
+const settings = (limits: Limit[], notifications = true): LimitSettings => ({ notifications, checkIntervalMinutes: 5, claudeCodeHook: true, limits });
 
 describe("limit status", () => {
   it("finds the period start", () => {
@@ -78,11 +78,25 @@ describe("once per period", () => {
 
 describe("settings", () => {
   it("validates input", () => {
-    expect(parseSettings({ limits: [{ id: "a", period: "day", metric: "cost", amount: 5 }] })).toEqual({ notifications: true, limits: [lim({ id: "a", amount: 5 })] });
+    expect(parseSettings({ limits: [{ id: "a", period: "day", metric: "cost", amount: 5 }] })).toEqual(settings([lim({ id: "a", amount: 5 })]));
     expect(parseSettings({ limits: [{ id: "a", period: "year", metric: "cost", amount: 5 }] })).toMatch(/period/);
     expect(parseSettings({ limits: [{ id: "a", period: "day", metric: "cost", amount: -1 }] })).toMatch(/amount/);
     expect(parseSettings({ limits: [lim({ id: "a" }), lim({ id: "a" })] })).toMatch(/Two limits/);
     expect(parseSettings({ notifications: "yes" })).toMatch(/notifications/);
+  });
+  it("reads the check interval and the Claude Code hook switch, with defaults for old files", () => {
+    expect(parseSettings({ limits: [] })).toMatchObject({ checkIntervalMinutes: 5, claudeCodeHook: true });
+    expect(parseSettings({ notifications: false })).toEqual({ notifications: false, checkIntervalMinutes: 5, claudeCodeHook: true, limits: [] });
+    expect(parseSettings({ checkIntervalMinutes: 1, claudeCodeHook: false })).toMatchObject({ checkIntervalMinutes: 1, claudeCodeHook: false });
+    expect(parseSettings({ checkIntervalMinutes: 1440 })).toMatchObject({ checkIntervalMinutes: 1440 });
+    for (const bad of [0, 1441, 2.5, -3, "5", NaN]) expect(parseSettings({ checkIntervalMinutes: bad })).toMatch(/checkIntervalMinutes/);
+    expect(parseSettings({ claudeCodeHook: "yes" })).toMatch(/claudeCodeHook/);
+  });
+  it("writes the hook message for the user", () => {
+    const [m] = limitStatuses(data, settings([lim({ id: "m", period: "month", amount: 20 })]), TODAY);
+    expect(hookText(m!)).toBe("aiusagemcp: you have used $29.80 this month, over your monthly limit of $20.00.");
+    const [t] = limitStatuses(data, settings([lim({ id: "t", metric: "tokens", amount: 1 })]), TODAY);
+    expect(hookText(t!)).toMatch(/^aiusagemcp: you have used .* tokens today, over your daily token limit of 1 tokens[.]$/);
   });
   it("makes unique ids", () => {
     expect(newLimitId([], "month", "cost")).toBe("month-cost");
@@ -98,14 +112,19 @@ describe("settings", () => {
   it("saves and reads the file, and falls back on a broken one", () => {
     const dir = mkdtempSync(join(tmpdir(), "aium-"));
     const c = createConfigStore(dir);
-    expect(c.read()).toEqual({ settings: { notifications: true, limits: [] }, fired: {} });
+    expect(c.read()).toEqual({ settings: DEFAULT_SETTINGS, fired: {}, hookFired: {} });
     c.saveSettings(settings([lim({ id: "a" })], false));
     c.saveFired({ a: { period: TODAY, amount: 1 }, gone: { period: TODAY, amount: 1 } });
     expect(c.read().settings).toEqual(settings([lim({ id: "a" })], false));
     // saving settings drops the records of removed limits
     c.saveSettings(settings([lim({ id: "a" })]));
     expect(c.read().fired).toEqual({ a: { period: TODAY, amount: 1 } });
-    expect(JSON.parse(readFileSync(c.path, "utf8"))).toMatchObject({ notifications: true });
+    // the hook's record is separate, and is kept or dropped the same way
+    c.saveHookFired({ a: { period: TODAY, amount: 1 }, gone: { period: TODAY, amount: 1 } });
+    c.saveSettings(settings([lim({ id: "a" })]));
+    expect(c.read().hookFired).toEqual({ a: { period: TODAY, amount: 1 } });
+    expect(c.read().fired).toEqual({ a: { period: TODAY, amount: 1 } });
+    expect(JSON.parse(readFileSync(c.path, "utf8"))).toMatchObject({ notifications: true, checkIntervalMinutes: 5, claudeCodeHook: true });
     writeFileSync(c.path, "{not json");
     expect(c.read().settings.limits).toEqual([]);
   });
@@ -135,6 +154,21 @@ describe("monitor", () => {
     await monitor.check(data);
     expect(notify).not.toHaveBeenCalled();
     expect(config.read().fired).toHaveProperty("m");
+  });
+});
+
+describe("usage cache", () => {
+  it("is written by the monitor after each check, with the time the usage was read", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "aium-"));
+    const config = createConfigStore(dir);
+    const cache = createCacheStore(dir);
+    expect(cache.read()).toBeNull();
+    config.saveSettings(settings([lim({ id: "m", period: "month", amount: 20 })]));
+    const monitor = createLimitMonitor({ config, cache, notify: async () => ({ ok: true }), now: () => new Date(2026, 11, 4, 12) });
+    await monitor.check(data, "2026-12-04T10:00:00.000Z");
+    expect(cache.read()).toMatchObject({ updatedAt: "2026-12-04T10:00:00.000Z", statuses: [{ limit: { id: "m" }, over: true, periodStart: "2026-12-01" }] });
+    writeFileSync(cache.path, "{broken");
+    expect(cache.read()).toBeNull();
   });
 });
 

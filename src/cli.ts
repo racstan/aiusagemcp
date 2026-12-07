@@ -8,7 +8,9 @@ import { createDemoRunner } from "./data/demo.js";
 import { createCcusageRunner } from "./data/runner.js";
 import { createStore } from "./data/store.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { createConfigStore } from "./limits/config.js";
+import { ccusageRefresh, runHook } from "./hook.js";
+import { claudeSettingsPath, installHook, uninstallHook } from "./hookInstall.js";
+import { createCacheStore, createConfigStore } from "./limits/config.js";
 import { createLimitMonitor } from "./limits/monitor.js";
 import { sendTestNotification, systemNotifier } from "./limits/notify.js";
 import { createMcpServer } from "./mcp.js";
@@ -35,11 +37,36 @@ export function openBrowser(url: string): void {
   } catch { /* the URL is printed anyway */ }
 }
 
+function changeHook(action: "install" | "uninstall", project: boolean): number {
+  const r = (action === "install" ? installHook : uninstallHook)(claudeSettingsPath({ project }));
+  (r.ok ? console.log : console.error)(r.message);
+  return r.ok ? 0 : 1;
+}
+
+/** Waits for Claude Code to finish sending the prompt JSON (not used), but never for long. */
+const drainStdin = (): Promise<void> =>
+  new Promise((resolve) => {
+    const t = setTimeout(resolve, 300);
+    process.stdin.on("error", () => resolve());
+    process.stdin.on("end", () => { clearTimeout(t); resolve(); });
+    process.stdin.resume();
+  });
+
+/** Runs as a Claude Code UserPromptSubmit hook: prints JSON when a limit is newly over, and always exits 0. */
+async function runHookCommand(): Promise<number> {
+  try {
+    await drainStdin();
+    const out = await runHook({ config: createConfigStore(), cache: createCacheStore(), refresh: ccusageRefresh() });
+    if (out) await new Promise<void>((resolve) => process.stdout.write(`${out}\n`, () => resolve()));
+  } catch { /* never break the prompt */ }
+  process.exit(0);
+}
+
 async function main(): Promise<number> {
   const o = parseArgs(process.argv.slice(2));
   if (o.error) {
     console.error(`${o.error}\n\n${HELP}`);
-    return 2;
+    return o.command === "hook" ? 1 : 2; // exit 2 from a Claude Code hook would block the prompt
   }
   if (o.command === "help") { console.log(HELP); return 0; }
   if (o.command === "version") { console.log(version()); return 0; }
@@ -51,16 +78,20 @@ async function main(): Promise<number> {
     return 0;
   }
 
+  if (o.command === "hook") return o.hookAction === "run" ? runHookCommand() : changeHook(o.hookAction, o.project);
+
+  // read each time, so a change in the settings applies without a restart
+  const checkEveryMs = () => config.read().settings.checkIntervalMinutes * 60_000;
   // On stdio the MCP protocol owns stdout, so messages go to stderr there.
   const log = o.command === "mcp" ? (m: string) => console.error(m) : (m: string) => console.log(m);
   const config = createConfigStore();
-  const monitor = createLimitMonitor({ config, notify: systemNotifier, log: (m) => console.error(m) });
+  const monitor = createLimitMonitor({ config, ...(o.demo ? {} : { cache: createCacheStore() }), notify: systemNotifier, log: (m) => console.error(m) });
   const store = createStore({
     runner: o.demo ? createDemoRunner() : createCcusageRunner(),
     ...(o.offline ? { offline: true } : {}),
     ...(o.since ? { since: o.since } : {}),
     // summary only prints; the MCP server and the dashboard watch the limits
-    ...(o.command !== "summary" ? { onRefresh: (r) => { if (r.updatedAt !== null) void monitor.check(r.data).catch((e: unknown) => console.error(String(e))); } } : {}),
+    ...(o.command !== "summary" ? { onRefresh: (r) => { if (r.updatedAt !== null) void monitor.check(r.data, r.updatedAt).catch((e: unknown) => console.error(String(e))); } } : {}),
   });
 
   if (o.command === "mcp") {
@@ -68,7 +99,7 @@ async function main(): Promise<number> {
     await server.connect(new StdioServerTransport());
     log(`aiusagemcp ${version()} MCP server running on stdio. Settings: ${config.path}`);
     void store.refresh();
-    store.startBackground();
+    store.startBackground(checkEveryMs);
     const close = () => { void server.close().finally(() => process.exit(0)); };
     process.on("SIGINT", close);
     process.on("SIGTERM", close);
@@ -90,7 +121,7 @@ async function main(): Promise<number> {
   console.log(`aiusagemcp is running at ${url}  (Ctrl+C to stop)`);
   console.log(o.demo ? "Showing made-up sample data (--demo); ccusage is not run." : "Reading your usage logs with ccusage; the first load takes a few seconds.");
   void store.refresh();
-  store.startBackground();
+  store.startBackground(checkEveryMs);
   if (o.open) openBrowser(url);
   const stop = () => {
     server.close(() => process.exit(0));

@@ -16,6 +16,13 @@ describe("parseArgs", () => {
     expect(parseArgs(["mcp", "--offline"])).toMatchObject({ command: "mcp", offline: true });
     expect(parseArgs(["summary", "-v"]).command).toBe("version");
   });
+  it("reads the hook command", () => {
+    expect(parseArgs(["hook"])).toMatchObject({ command: "hook", hookAction: "run", project: false, error: undefined });
+    expect(parseArgs(["hook", "install", "--project"])).toMatchObject({ command: "hook", hookAction: "install", project: true });
+    expect(parseArgs(["hook", "uninstall"])).toMatchObject({ hookAction: "uninstall" });
+    expect(parseArgs(["install"]).error).toMatch(/Unknown command/);
+    expect(parseArgs(["summary", "install"]).error).toBeDefined();
+  });
   it("listens on 127.0.0.1 unless --host is given", () => {
     expect(parseArgs([]).host).toBe("127.0.0.1");
     expect(parseArgs(["--host", "0.0.0.0"]).host).toBe("0.0.0.0");

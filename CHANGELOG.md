@@ -6,8 +6,10 @@ All notable changes to aiusagemcp.
 
 Started as a copy of [aiusagewebdashboard](https://github.com/racstan/aiusagedashboard) 0.1.0, turned into an MCP server.
 
-- **MCP server (stdio):** `npx aiusagemcp` (or `aiusagemcp mcp`) runs it. Tools: `get_usage_summary`, `get_usage` (a named period or a from/to range, by agent, model and day), `list_limits`, `set_limit`, `remove_limit`, `set_notifications` and `send_test_notification`.
+- **MCP server (stdio):** `npx aiusagemcp` (or `aiusagemcp mcp`) runs it. Tools: `get_usage_summary`, `get_usage` (a named period or a from/to range, by agent, model and day), `list_limits`, `set_limit`, `remove_limit`, `set_notifications` (notifications, the Claude Code hook and the check interval) and `send_test_notification`.
 - **Limits with system notifications:** daily, weekly or monthly limits on cost (USD) or tokens. Crossing one shows a native notification (Windows toast, macOS Notification Center, Linux notify-send) once per limit per period. Set them in the dashboard's Settings page (**Warnings**) or through the MCP tools; both use `settings.json` in your config folder (`AIUSAGEMCP_CONFIG_DIR` overrides it). `aiusagemcp test-notification` shows a test one.
+- **Check interval is a setting:** usage is refreshed and the limits checked every 5 minutes by default; set 1 to 1440 minutes in the Warnings panel, with `set_notifications` or as `checkIntervalMinutes` in `settings.json`. It applies without a restart.
+- **Claude Code hook:** `aiusagemcp hook install` (or `--project`) adds a `UserPromptSubmit` hook that tells you, and Claude, in Claude Code when a limit is over, once per limit per period (separate from the system notification). `aiusagemcp hook uninstall` removes it. It never blocks a prompt (always exits 0, about 4 seconds at most) and reads a small `usage-cache.json` that the MCP server and dashboard keep up to date. A **Tell me in Claude Code** switch in the Warnings panel (`claudeCodeHook` in the settings) turns it off, and the panel shows whether it is installed.
 - **Registry:** `mcpName` `io.github.racstan/aiusagemcp` and a `server.json` for the official MCP Registry.
 
 Everything from the dashboard it started from:

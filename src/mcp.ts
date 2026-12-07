@@ -6,7 +6,7 @@ import { addDays, aggregate, dayString, flattenDaily, inRange, monthStart, sumFl
 import type { UsageStore } from "./data/store.js";
 import type { UsageResponse } from "./data/types.js";
 import type { ConfigStore } from "./limits/config.js";
-import { LIMIT_METRICS, LIMIT_PERIODS, type Limit, type LimitStatus, newLimitId, parseLimit } from "./limits/limits.js";
+import { LIMIT_METRICS, LIMIT_PERIODS, MAX_CHECK_MINUTES, MIN_CHECK_MINUTES, type Limit, type LimitStatus, newLimitId, parseLimit } from "./limits/limits.js";
 import type { LimitMonitor } from "./limits/monitor.js";
 import { type Notifier, sendTestNotification } from "./limits/notify.js";
 import { buildSummary } from "./summary.js";
@@ -54,7 +54,7 @@ export function createMcpServer(opts: McpOptions): McpServer {
   const now = opts.now ?? (() => new Date());
   const server = new McpServer(
     { name: "aiusagemcp", version: opts.version },
-    { instructions: "Usage and cost of the user's AI coding agents (Claude Code, Codex, Gemini CLI and more), read from local logs with ccusage. Costs are in US dollars. Limits are warnings: when usage crosses one, the user gets a system notification once per period." },
+    { instructions: "Usage and cost of the user's AI coding agents (Claude Code, Codex, Gemini CLI and more), read from local logs with ccusage. Costs are in US dollars. Limits are warnings: when usage crosses one, the user gets a system notification (and, with the Claude Code hook installed, a message in Claude Code) once per period." },
   );
 
   const fresh = async (): Promise<UsageResponse> => {
@@ -117,13 +117,15 @@ export function createMcpServer(opts: McpOptions): McpServer {
 
   server.registerTool("list_limits", {
     title: "List limits",
-    description: "The warning limits, how much of each is used in its current period, and whether system notifications are on.",
+    description: "The warning limits, how much of each is used in its current period, whether system notifications and the Claude Code hook are on, and how often (in minutes) usage is checked.",
     annotations: { readOnlyHint: true },
   }, async () => {
     const { settings } = opts.config.read();
     const r = await fresh();
     return json({
       notifications: settings.notifications,
+      checkIntervalMinutes: settings.checkIntervalMinutes,
+      claudeCodeHook: settings.claudeCodeHook,
       settingsFile: opts.config.path,
       limits: r.updatedAt === null ? settings.limits : opts.monitor.statuses(r.data).map(statusJson),
     });
@@ -150,7 +152,7 @@ export function createMcpServer(opts: McpOptions): McpServer {
     if (limits.length > 50) return fail("At most 50 limits");
     opts.config.saveSettings({ ...settings, limits });
     const r = opts.store.get();
-    if (r.updatedAt !== null) void opts.monitor.check(r.data).catch(() => {}); // a toast can take seconds to report back
+    if (r.updatedAt !== null) void opts.monitor.check(r.data, r.updatedAt).catch(() => {}); // a toast can take seconds to report back
     return json({ saved: l, limits });
   });
 
@@ -168,14 +170,25 @@ export function createMcpServer(opts: McpOptions): McpServer {
   });
 
   server.registerTool("set_notifications", {
-    title: "Turn notifications on or off",
-    description: "Turns the system notifications for crossed limits on or off. The limits stay.",
-    inputSchema: { enabled: z.boolean() },
+    title: "Change notification settings",
+    description: "Turns the system notifications for crossed limits on or off, turns the Claude Code hook on or off (it tells the user in Claude Code when a limit is over; it must also be installed with `aiusagemcp hook install`), and sets how often usage is checked. Give any of them; the limits stay.",
+    inputSchema: {
+      enabled: z.boolean().optional().describe("System notifications on or off"),
+      claudeCodeHook: z.boolean().optional().describe("The Claude Code hook message on or off"),
+      checkIntervalMinutes: z.number().int().min(MIN_CHECK_MINUTES).max(MAX_CHECK_MINUTES).optional().describe("Check usage every this many minutes (1 to 1440, default 5)"),
+    },
     annotations: { idempotentHint: true },
-  }, ({ enabled }) => {
+  }, ({ enabled, claudeCodeHook, checkIntervalMinutes }) => {
+    if (enabled === undefined && claudeCodeHook === undefined && checkIntervalMinutes === undefined) return fail("Give at least one of enabled, claudeCodeHook or checkIntervalMinutes");
     const { settings } = opts.config.read();
-    opts.config.saveSettings({ ...settings, notifications: enabled });
-    return json({ notifications: enabled });
+    const next = {
+      ...settings,
+      ...(enabled === undefined ? {} : { notifications: enabled }),
+      ...(claudeCodeHook === undefined ? {} : { claudeCodeHook }),
+      ...(checkIntervalMinutes === undefined ? {} : { checkIntervalMinutes }),
+    };
+    opts.config.saveSettings(next);
+    return json({ notifications: next.notifications, claudeCodeHook: next.claudeCodeHook, checkIntervalMinutes: next.checkIntervalMinutes });
   });
 
   server.registerTool("send_test_notification", {

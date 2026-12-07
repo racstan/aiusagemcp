@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import type { UsageStore } from "./data/store.js";
 import type { ConfigStore } from "./limits/config.js";
+import { claudeSettingsPath, isHookInstalled } from "./hookInstall.js";
 import { parseSettings } from "./limits/limits.js";
 import type { LimitMonitor } from "./limits/monitor.js";
 import { type Notifier, sendTestNotification } from "./limits/notify.js";
@@ -51,6 +52,8 @@ export interface AppOptions {
   config?: ConfigStore;
   monitor?: LimitMonitor;
   notify?: Notifier;
+  /** Claude Code settings file to look for the hook in; default the user's. Tests point it at a temp dir. */
+  claudeSettingsPath?: string;
 }
 
 const MAX_BODY = 64 * 1024;
@@ -72,7 +75,8 @@ function readBody(req: IncomingMessage): Promise<string> {
 function limitsBody(opts: AppOptions) {
   const { settings } = opts.config!.read();
   const r = opts.store.get();
-  return { settings, path: opts.config!.path, statuses: r.updatedAt !== null && opts.monitor ? opts.monitor.statuses(r.data) : [] };
+  return { settings, path: opts.config!.path, statuses: r.updatedAt !== null && opts.monitor ? opts.monitor.statuses(r.data) : [],
+    hook: { installed: isHookInstalled(opts.claudeSettingsPath ?? claudeSettingsPath()), installCommand: `npx -y aiusagemcp hook install` } };
 }
 
 export function createApp(opts: AppOptions): Server {
@@ -115,7 +119,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, opts: AppOption
     opts.config.saveSettings(s);
     const r = opts.store.get();
     // not awaited: a toast can take seconds to report back
-    if (r.updatedAt !== null && opts.monitor) void opts.monitor.check(r.data).catch(() => {});
+    if (r.updatedAt !== null && opts.monitor) void opts.monitor.check(r.data, r.updatedAt).catch(() => {});
     return sendJson(res, 200, limitsBody(opts));
   }
   if (url.pathname === "/api/limits/test" && opts.config) {

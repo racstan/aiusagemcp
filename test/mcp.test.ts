@@ -67,10 +67,20 @@ describe("MCP server", () => {
     expect(list.json.notifications).toBe(true);
     expect(list.json.limits[0]).toMatchObject({ id: "month-cost", over: true, percentUsed: 149 });
     expect((await tool("set_limit", { id: "nope", period: "day", metric: "cost", amount: 1 })).isError).toBe(true);
-    expect((await tool("set_notifications", { enabled: false })).json).toEqual({ notifications: false });
+    expect((await tool("set_notifications", { enabled: false })).json).toEqual({ notifications: false, claudeCodeHook: true, checkIntervalMinutes: 5 });
     expect(config.read().settings.notifications).toBe(false);
     expect((await tool("remove_limit", { id: "month-cost" })).json.limits).toEqual([]);
     expect((await tool("remove_limit", { id: "month-cost" })).isError).toBe(true);
+  });
+  it("sets the check interval and the Claude Code hook, and shows them in list_limits", async () => {
+    expect((await tool("list_limits")).json).toMatchObject({ checkIntervalMinutes: 5, claudeCodeHook: true });
+    expect((await tool("set_notifications", { checkIntervalMinutes: 15, claudeCodeHook: false })).json).toEqual({ notifications: false, claudeCodeHook: false, checkIntervalMinutes: 15 });
+    expect(config.read().settings).toMatchObject({ checkIntervalMinutes: 15, claudeCodeHook: false });
+    expect((await tool("list_limits")).json).toMatchObject({ checkIntervalMinutes: 15, claudeCodeHook: false });
+    expect((await tool("set_notifications", { checkIntervalMinutes: 0 })).isError).toBe(true);
+    expect((await tool("set_notifications", { checkIntervalMinutes: 1441 })).isError).toBe(true);
+    expect((await tool("set_notifications", {})).isError).toBe(true);
+    expect(config.read().settings.checkIntervalMinutes).toBe(15);
   });
   it("sends a test notification", async () => {
     notify.mockClear();

@@ -2,13 +2,15 @@
 // Saved on the server (the settings file the MCP server reads too), not in this browser.
 import { useCallback, useEffect, useState } from "react";
 import { money, tokens } from "../data/format.js";
-import { LIMIT_METRICS, LIMIT_PERIODS, type Limit, type LimitSettings, type LimitStatus, PERIOD_LABEL, newLimitId } from "../limits/limits.js";
+import { LIMIT_METRICS, LIMIT_PERIODS, MAX_CHECK_MINUTES, MIN_CHECK_MINUTES, type Limit, type LimitSettings, type LimitStatus, PERIOD_LABEL, newLimitId } from "../limits/limits.js";
 import { Icon } from "./Icon.js";
 
 interface LimitsResponse {
   settings: LimitSettings;
   path: string;
   statuses: LimitStatus[];
+  /** Whether `aiusagemcp hook install` was run for your Claude Code settings. */
+  hook: { installed: boolean; installCommand: string };
 }
 
 const METRIC_LABEL: Record<Limit["metric"], string> = { cost: "Cost (USD)", tokens: "Tokens" };
@@ -36,6 +38,8 @@ export function LimitsPanel() {
   const [resp, setResp] = useState<LimitsResponse>();
   const [draft, setDraft] = useState<Limit[]>([]);
   const [notifications, setNotifications] = useState(true);
+  const [claudeHook, setClaudeHook] = useState(true);
+  const [minutes, setMinutes] = useState(5);
   const [error, setError] = useState<string>();
   const [note, setNote] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -44,6 +48,8 @@ export function LimitsPanel() {
     setResp(r);
     setDraft(r.settings.limits);
     setNotifications(r.settings.notifications);
+    setClaudeHook(r.settings.claudeCodeHook);
+    setMinutes(r.settings.checkIntervalMinutes);
     setError(undefined);
   }, []);
 
@@ -65,7 +71,8 @@ export function LimitsPanel() {
     return () => { alive = false; clearTimeout(timer); };
   }, [take]);
 
-  const save = async (next: { limits: Limit[]; notifications: boolean }) => {
+  const save = async (change: Partial<LimitSettings>) => {
+    const next: LimitSettings = { ...(resp?.settings ?? { notifications, checkIntervalMinutes: minutes, claudeCodeHook: claudeHook, limits: draft }), ...change };
     setBusy(true);
     setNote(undefined);
     try {
@@ -87,7 +94,9 @@ export function LimitsPanel() {
   const patch = (i: number, p: Partial<Limit>) => setDraft((d) => d.map((l, j) => (j === i ? { ...l, ...p } : l)));
   const add = () => setDraft((d) => [...d, { id: newLimitId(d, "month", "cost"), period: "month", metric: "cost", amount: 100, enabled: true }]);
   const dirty = resp !== undefined && JSON.stringify(draft) !== JSON.stringify(resp.settings.limits);
-  const valid = draft.every((l) => Number.isFinite(l.amount) && l.amount > 0);
+  const minutesOk = Number.isInteger(minutes) && minutes >= MIN_CHECK_MINUTES && minutes <= MAX_CHECK_MINUTES;
+  const dirtyMinutes = resp !== undefined && minutes !== resp.settings.checkIntervalMinutes;
+  const valid = minutesOk && draft.every((l) => Number.isFinite(l.amount) && l.amount > 0);
 
   if (!resp && !error) return <section className="panel"><h2 className="panel-title">Warnings</h2><p className="s">Loading…</p></section>;
 
@@ -102,7 +111,28 @@ export function LimitsPanel() {
       <label className="switch-row">
         <span className="switch-text"><b>System notifications</b><span>Show a notification when a limit is reached.</span></span>
         <input type="checkbox" role="switch" className="switch" checked={notifications} disabled={busy}
-          onChange={(e) => { setNotifications(e.target.checked); void save({ limits: resp?.settings.limits ?? [], notifications: e.target.checked }); }} />
+          onChange={(e) => { setNotifications(e.target.checked); void save({ notifications: e.target.checked }); }} />
+      </label>
+      <label className="switch-row">
+        <span className="switch-text">
+          <b>Tell me in Claude Code</b>
+          <span>When a limit is reached, show a message in Claude Code on your next prompt (and let Claude know), once per limit per period.</span>
+        </span>
+        <input type="checkbox" role="switch" className="switch" checked={claudeHook} disabled={busy}
+          onChange={(e) => { setClaudeHook(e.target.checked); void save({ claudeCodeHook: e.target.checked }); }} />
+      </label>
+      {resp && (
+        <p className="s limit-hook" role="status">
+          {resp.hook.installed
+            ? "The hook is installed in your Claude Code settings."
+            : <>The hook is not installed in your Claude Code settings yet. Run <code>{resp.hook.installCommand}</code> in a terminal to add it.</>}
+        </p>
+      )}
+      <label className="limit-interval">
+        <span>Check usage every</span>
+        <input className="field" type="number" min={MIN_CHECK_MINUTES} max={MAX_CHECK_MINUTES} step={1} aria-label="Check usage every N minutes" value={Number.isFinite(minutes) ? minutes : ""}
+          onChange={(e) => setMinutes(e.target.value === "" ? NaN : Number(e.target.value))} />
+        <span>minutes</span>
       </label>
       {draft.length === 0 && <p className="s limit-none">No limits yet.</p>}
       {draft.map((l, i) => (
@@ -124,7 +154,7 @@ export function LimitsPanel() {
         <button type="button" className="btn sm" onClick={add}>Add limit</button>
         <span className="spacer" />
         <button type="button" className="btn sm" onClick={() => void test()}>Send a test notification</button>
-        <button type="button" className="btn sm primary" disabled={!dirty || !valid || busy} onClick={() => void save({ limits: draft, notifications })}>Save limits</button>
+        <button type="button" className="btn sm primary" disabled={!(dirty || dirtyMinutes) || !valid || busy} onClick={() => void save({ limits: draft, checkIntervalMinutes: minutes })}>Save</button>
       </div>
       {note && <p className="s" role="status">{note}</p>}
       {resp && <p className="s">Saved in {resp.path}</p>}

@@ -23,10 +23,18 @@ export interface Limit {
 export interface LimitSettings {
   /** Show a system notification when a limit is crossed. */
   notifications: boolean;
+  /** How often (in minutes) the MCP server and the dashboard refresh usage and check the limits. */
+  checkIntervalMinutes: number;
+  /** Let the Claude Code hook (`aiusagemcp hook`) tell the user, and Claude, when a limit is over. */
+  claudeCodeHook: boolean;
   limits: Limit[];
 }
 
-/** Per limit id: the period it last notified in, and its amount then. */
+export const DEFAULT_CHECK_MINUTES = 5;
+export const MIN_CHECK_MINUTES = 1;
+export const MAX_CHECK_MINUTES = 1440;
+
+/** Per limit id: the period it last notified (or, for the hook, told Claude Code) in, and its amount then. */
 export type FiredState = Record<string, { period: string; amount: number }>;
 
 export interface LimitStatus {
@@ -39,7 +47,7 @@ export interface LimitStatus {
   over: boolean;
 }
 
-export const DEFAULT_SETTINGS: LimitSettings = { notifications: true, limits: [] };
+export const DEFAULT_SETTINGS: LimitSettings = { notifications: true, checkIntervalMinutes: DEFAULT_CHECK_MINUTES, claudeCodeHook: true, limits: [] };
 
 export const periodStart = (period: LimitPeriod, today: string): string =>
   period === "day" ? today : period === "week" ? weekStart(today) : monthStart(today);
@@ -84,6 +92,13 @@ export function notificationText(s: LimitStatus): { title: string; message: stri
   };
 }
 
+/** The message the Claude Code hook shows, e.g. "aiusagemcp: you have used $59.30 today, over your daily limit of $50.00." */
+export function hookText(s: LimitStatus): string {
+  const { limit } = s;
+  const what = `${PERIOD_LABEL[limit.period].toLowerCase()} ${limit.metric === "cost" ? "" : "token "}limit`;
+  return `aiusagemcp: you have used ${formatAmount(limit.metric, s.used)} ${PERIOD_NOUN[limit.period]}, over your ${what} of ${formatAmount(limit.metric, limit.amount)}.`;
+}
+
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Checks a limit coming from the dashboard, an MCP tool or the settings file. Returns an error message or the limit. */
@@ -102,6 +117,11 @@ export function parseSettings(v: unknown): LimitSettings | string {
   if (!isObj(v)) return "Settings must be an object";
   const notifications = v.notifications ?? true;
   if (typeof notifications !== "boolean") return "notifications must be true or false";
+  const checkIntervalMinutes = v.checkIntervalMinutes ?? DEFAULT_CHECK_MINUTES;
+  if (typeof checkIntervalMinutes !== "number" || !Number.isInteger(checkIntervalMinutes) || checkIntervalMinutes < MIN_CHECK_MINUTES || checkIntervalMinutes > MAX_CHECK_MINUTES)
+    return `checkIntervalMinutes must be a whole number from ${MIN_CHECK_MINUTES} to ${MAX_CHECK_MINUTES}`;
+  const claudeCodeHook = v.claudeCodeHook ?? true;
+  if (typeof claudeCodeHook !== "boolean") return "claudeCodeHook must be true or false";
   const raw = v.limits ?? [];
   if (!Array.isArray(raw)) return "limits must be a list";
   if (raw.length > 50) return "At most 50 limits";
@@ -112,7 +132,7 @@ export function parseSettings(v: unknown): LimitSettings | string {
     if (limits.some((x) => x.id === l.id)) return `Two limits have the id "${l.id}"`;
     limits.push(l);
   }
-  return { notifications, limits };
+  return { notifications, checkIntervalMinutes, claudeCodeHook, limits };
 }
 
 /** A short id for a new limit, such as "month-cost" or "month-cost-2". */
