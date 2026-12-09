@@ -9,6 +9,8 @@
 
 An MCP server, a colourful web dashboard and a terminal summary of what your AI coding agents cost you: Claude Code, Codex, Gemini CLI, Antigravity and about twenty others. Set limits on what you spend or use per day, week or month, and get a system notification when you cross one.
 
+Website: **[aiusagemcp.racstan.dev](https://aiusagemcp.racstan.dev)**
+
 **Free for personal use.** Using it in a business, or selling, hosting or building a product on it, needs a license from the author, which may come with a fee that we agree on together: [ask for one](https://github.com/racstan/aiusagemcp/issues/new?template=commercial_license.yml).
 
 ![A tour of the dashboard: cost over time, detailed usage, sessions and the dark theme](https://raw.githubusercontent.com/racstan/aiusagemcp/main/docs/media/tour.gif)
